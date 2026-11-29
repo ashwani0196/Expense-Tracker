@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
@@ -41,6 +42,8 @@ public class DashboardServlet extends HttpServlet {
         if (filterMonth == null || filterMonth.isEmpty()) filterMonth = "all";
         String filterCategory = request.getParameter("category");
         if (filterCategory == null || filterCategory.isEmpty()) filterCategory = "all";
+        String filterDate = request.getParameter("date");
+        if (filterDate == null) filterDate = "";
 
         BigDecimal totalIncome = BigDecimal.ZERO;
         BigDecimal totalExpense = BigDecimal.ZERO;
@@ -48,12 +51,15 @@ public class DashboardServlet extends HttpServlet {
         BigDecimal lastMonthExpense = BigDecimal.ZERO;
         List<String[]> categories = new ArrayList<>();
         Map<String, BigDecimal> categoryTotals = new LinkedHashMap<>();
+        Map<Integer, BigDecimal> dailyTotals = new HashMap<>();
+        Map<String, BigDecimal[]> monthlySummary = new TreeMap<>();
         List transactions = new ArrayList();
         List budgets = new ArrayList();
         Set<String> availableMonths = new TreeSet<>(Collections.reverseOrder());
 
         String thisMonth = YearMonth.now().toString();
         String lastMonth = YearMonth.now().minusMonths(1).toString();
+        String calendarMonth = (!"all".equals(filterMonth)) ? filterMonth : thisMonth;
 
         try (Connection conn = DBConnection.getConnection()) {
             try (PreparedStatement ps = conn.prepareStatement(
@@ -143,14 +149,24 @@ public class DashboardServlet extends HttpServlet {
                         String ym = dateStr.substring(0, 7);
                         availableMonths.add(ym);
 
-                        if ("expense".equals(rowType)) {
+                        BigDecimal[] mPair = monthlySummary.computeIfAbsent(
+                                ym, k -> new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
+                        if ("income".equals(rowType)) {
+                            mPair[0] = mPair[0].add(amt);
+                        } else {
+                            mPair[1] = mPair[1].add(amt);
                             if (ym.equals(thisMonth)) thisMonthExpense = thisMonthExpense.add(amt);
                             else if (ym.equals(lastMonth)) lastMonthExpense = lastMonthExpense.add(amt);
+                            if (ym.equals(calendarMonth)) {
+                                int day = Integer.parseInt(dateStr.substring(8, 10));
+                                dailyTotals.put(day, dailyTotals.getOrDefault(day, BigDecimal.ZERO).add(amt));
+                            }
                         }
 
                         if (!"all".equals(filterType) && !filterType.equals(rowType)) continue;
                         if (!"all".equals(filterMonth) && !filterMonth.equals(ym)) continue;
                         if (!"all".equals(filterCategory) && !filterCategory.equals(label)) continue;
+                        if (!filterDate.isEmpty() && !filterDate.equals(dateStr)) continue;
 
                         Map<String, String> row = new HashMap<>();
                         row.put("type", rowType);
@@ -195,12 +211,16 @@ public class DashboardServlet extends HttpServlet {
         request.setAttribute("balance", totalIncome.subtract(totalExpense));
         request.setAttribute("categories", categories);
         request.setAttribute("categoryTotals", categoryTotals);
+        request.setAttribute("dailyTotals", dailyTotals);
+        request.setAttribute("monthlySummary", monthlySummary);
+        request.setAttribute("calendarMonth", calendarMonth);
         request.setAttribute("transactions", transactions);
         request.setAttribute("budgets", budgets);
         request.setAttribute("availableMonths", new ArrayList<>(availableMonths));
         request.setAttribute("filterType", filterType);
         request.setAttribute("filterMonth", filterMonth);
         request.setAttribute("filterCategory", filterCategory);
+        request.setAttribute("filterDate", filterDate);
         request.setAttribute("topCategory", topCategory);
         request.setAttribute("topCategoryPct", topCategoryPct);
         request.setAttribute("thisMonthExpense", thisMonthExpense);
