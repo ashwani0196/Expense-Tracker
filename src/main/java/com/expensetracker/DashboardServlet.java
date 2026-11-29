@@ -49,6 +49,7 @@ public class DashboardServlet extends HttpServlet {
         List<String[]> categories = new ArrayList<>();
         Map<String, BigDecimal> categoryTotals = new LinkedHashMap<>();
         List transactions = new ArrayList();
+        List budgets = new ArrayList();
         Set<String> availableMonths = new TreeSet<>(Collections.reverseOrder());
 
         String thisMonth = YearMonth.now().toString();
@@ -87,6 +88,37 @@ public class DashboardServlet extends HttpServlet {
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         categoryTotals.put(rs.getString("category_name"), rs.getBigDecimal("total"));
+                    }
+                }
+            }
+
+            String budgetSql = "SELECT c.id, c.category_name, b.monthly_limit, "
+                    + "COALESCE(SUM(CASE WHEN DATE_FORMAT(e.expense_date, '%Y-%m') = ? THEN e.amount ELSE 0 END), 0) AS spent "
+                    + "FROM budgets b "
+                    + "JOIN categories c ON b.category_id = c.id "
+                    + "LEFT JOIN expenses e ON e.category_id = c.id AND e.user_id = b.user_id "
+                    + "WHERE b.user_id = ? "
+                    + "GROUP BY c.id, c.category_name, b.monthly_limit "
+                    + "ORDER BY c.id";
+            try (PreparedStatement ps = conn.prepareStatement(budgetSql)) {
+                ps.setString(1, thisMonth);
+                ps.setInt(2, userId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        BigDecimal limit = rs.getBigDecimal("monthly_limit");
+                        BigDecimal spent = rs.getBigDecimal("spent");
+                        int pct = 0;
+                        if (limit.compareTo(BigDecimal.ZERO) > 0) {
+                            pct = spent.multiply(new BigDecimal("100"))
+                                    .divide(limit, 0, RoundingMode.HALF_UP).intValue();
+                        }
+                        Map<String, String> b = new HashMap<>();
+                        b.put("category", rs.getString("category_name"));
+                        b.put("limit", limit.toPlainString());
+                        b.put("spent", spent.toPlainString());
+                        b.put("pct", String.valueOf(pct));
+                        b.put("status", pct >= 100 ? "over" : (pct >= 80 ? "warn" : "ok"));
+                        budgets.add(b);
                     }
                 }
             }
@@ -164,6 +196,7 @@ public class DashboardServlet extends HttpServlet {
         request.setAttribute("categories", categories);
         request.setAttribute("categoryTotals", categoryTotals);
         request.setAttribute("transactions", transactions);
+        request.setAttribute("budgets", budgets);
         request.setAttribute("availableMonths", new ArrayList<>(availableMonths));
         request.setAttribute("filterType", filterType);
         request.setAttribute("filterMonth", filterMonth);
