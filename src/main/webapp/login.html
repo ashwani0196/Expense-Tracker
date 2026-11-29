@@ -3,134 +3,118 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login — Expense Tracker</title>
+    <title>Sign In — Expense Tracker</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif; }
         body {
             min-height: 100vh;
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: 20px;
-            background: radial-gradient(circle at 15% 20%, #1e3a8a 0%, #0f172a 48%, #020617 100%);
-            color: #0f172a;
+            padding: 24px;
+            background-color: #09090b;
+            background-image:
+                radial-gradient(at 20% 15%, rgba(99, 102, 241, 0.16) 0px, transparent 50%),
+                radial-gradient(at 80% 85%, rgba(16, 185, 129, 0.12) 0px, transparent 50%);
+            color: #09090b;
         }
         .shell {
             width: 100%;
-            max-width: 880px;
+            max-width: 920px;
             display: grid;
-            grid-template-columns: 1.05fr 1fr;
+            grid-template-columns: 1fr 1.05fr;
             background: #ffffff;
             border-radius: 20px;
             overflow: hidden;
-            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.45);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
+            animation: fadeUp 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(14px); }
+            to { opacity: 1; transform: translateY(0); }
         }
         .brand-panel {
-            background: linear-gradient(155deg, #2563eb 0%, #1d4ed8 50%, #0f172a 100%);
-            color: #ffffff;
-            padding: 44px 36px;
+            background: #0f172a;
+            background-image: radial-gradient(circle at 85% 15%, rgba(99, 102, 241, 0.28), transparent 55%);
+            color: #f8fafc;
+            padding: 44px 38px;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
+            border-right: 1px solid #1e293b;
         }
-        .badge {
-            display: inline-block;
-            background: rgba(255, 255, 255, 0.16);
-            padding: 6px 12px;
-            border-radius: 999px;
-            font-size: 12px;
-            font-weight: 600;
-            letter-spacing: 0.4px;
-            width: fit-content;
+        .logo-row { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
+        .logo-mark {
+            width: 32px; height: 32px; border-radius: 9px;
+            background: linear-gradient(135deg, #6366f1, #4f46e5);
+            display: grid; place-items: center;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);
         }
-        .brand-panel h1 { font-size: 30px; line-height: 1.2; margin: 18px 0 12px; }
-        .brand-panel p { font-size: 14px; color: #dbeafe; line-height: 1.6; }
-        .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
-        .pill {
-            background: rgba(255, 255, 255, 0.12);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            padding: 7px 12px;
-            border-radius: 10px;
-            font-size: 12px;
-            color: #eff6ff;
-        }
-        .form-panel { padding: 44px 36px; display: flex; flex-direction: column; justify-content: center; }
-        .form-panel h2 { font-size: 24px; color: #0f172a; margin-bottom: 6px; }
+        .brand-copy h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.2; margin: 28px 0 12px; color: #ffffff; }
+        .brand-copy p { font-size: 14px; color: #94a3b8; line-height: 1.65; }
+        .feature-list { margin-top: 32px; display: grid; gap: 12px; }
+        .feature-item { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #cbd5e1; }
+        .dot { width: 7px; height: 7px; border-radius: 50%; background: #10b981; flex-shrink: 0; }
+        .form-panel { padding: 44px 40px; display: flex; flex-direction: column; justify-content: center; }
+        .form-panel h2 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; color: #09090b; margin-bottom: 6px; }
         .subtitle { font-size: 14px; color: #64748b; margin-bottom: 24px; }
-        .alert { padding: 10px 12px; border-radius: 10px; font-size: 13px; margin-bottom: 16px; display: none; }
-        .alert-error { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
-        .alert-success { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+        .alert {
+            padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 500;
+            margin-bottom: 16px; display: none;
+        }
+        .alert-error { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+        .alert-success { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
         .field { margin-bottom: 16px; }
-        .field label { display: block; font-size: 13px; font-weight: 600; color: #334155; margin-bottom: 6px; }
+        .field label { display: block; font-size: 13px; font-weight: 500; color: #334155; margin-bottom: 6px; }
         .input-wrap { position: relative; }
         .field input {
-            width: 100%;
-            padding: 11px 14px;
-            border: 1.5px solid #cbd5e1;
-            border-radius: 10px;
-            font-size: 14px;
-            transition: border-color 0.2s, box-shadow 0.2s;
+            width: 100%; padding: 11px 14px; border: 1px solid #e2e8f0; border-radius: 10px;
+            font-size: 14px; color: #0f172a; background: #f8fafc;
+            transition: all 0.18s ease;
         }
-        .field input:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15); }
+        .field input:focus {
+            outline: none; background: #ffffff; border-color: #6366f1;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
+        }
         .toggle-pw {
-            position: absolute;
-            right: 12px;
-            top: 50%;
-            transform: translateY(-50%);
-            background: none;
-            border: none;
-            font-size: 12px;
-            font-weight: 600;
-            color: #2563eb;
-            cursor: pointer;
+            position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+            background: none; border: none; font-size: 12px; font-weight: 600;
+            color: #6366f1; cursor: pointer;
         }
         .row-links { display: flex; justify-content: flex-end; margin: -6px 0 18px; }
-        .row-links a { font-size: 13px; color: #2563eb; text-decoration: none; font-weight: 600; }
+        .row-links a { font-size: 13px; color: #4f46e5; text-decoration: none; font-weight: 500; }
         .row-links a:hover { text-decoration: underline; }
-        .btn-login {
-            width: 100%;
-            padding: 12px;
-            border: none;
-            border-radius: 10px;
-            background: linear-gradient(135deg, #2563eb, #1d4ed8);
-            color: #ffffff;
-            font-size: 15px;
-            font-weight: 600;
+        .btn-submit {
+            width: 100%; padding: 12px; border: none; border-radius: 10px;
+            background: #0f172a; color: #ffffff; font-size: 14px; font-weight: 600;
             cursor: pointer;
-            transition: transform 0.15s, box-shadow 0.15s;
+            transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
         }
-        .btn-login:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(37, 99, 235, 0.3); }
+        .btn-submit:hover { background: #1e293b; transform: translateY(-1px); box-shadow: 0 8px 20px rgba(15, 23, 42, 0.22); }
         .footer-link { text-align: center; margin-top: 20px; font-size: 13px; color: #64748b; }
-        .footer-link a { color: #2563eb; font-weight: 600; text-decoration: none; }
+        .footer-link a { color: #4f46e5; font-weight: 600; text-decoration: none; }
+        .footer-link a:hover { text-decoration: underline; }
         .loader-overlay {
-            position: fixed;
-            inset: 0;
-            background: rgba(2, 6, 23, 0.88);
-            backdrop-filter: blur(6px);
-            display: none;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            color: #ffffff;
-            z-index: 999;
-            text-align: center;
-            padding: 24px;
+            position: fixed; inset: 0; background: rgba(9, 9, 11, 0.88); backdrop-filter: blur(8px);
+            display: none; flex-direction: column; align-items: center; justify-content: center;
+            color: #ffffff; z-index: 999; text-align: center; padding: 24px;
         }
         .spinner {
-            width: 52px;
-            height: 52px;
-            border: 4px solid rgba(255, 255, 255, 0.2);
-            border-top-color: #38bdf8;
-            border-radius: 50%;
-            animation: spin 0.85s linear infinite;
-            margin-bottom: 20px;
+            width: 44px; height: 44px; border: 3px solid rgba(255, 255, 255, 0.15);
+            border-top-color: #6366f1; border-radius: 50%;
+            animation: spin 0.8s linear infinite; margin-bottom: 18px;
         }
-        .loader-title { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
-        .loader-msg { font-size: 14px; color: #93c5fd; max-width: 340px; min-height: 40px; }
         @keyframes spin { to { transform: rotate(360deg); } }
-        @media (max-width: 720px) {
+        .loader-title { font-size: 17px; font-weight: 600; margin-bottom: 6px; }
+        .loader-msg { font-size: 13px; color: #a5b4fc; max-width: 340px; min-height: 36px; }
+        @media (max-width: 760px) {
             .shell { grid-template-columns: 1fr; }
             .brand-panel { padding: 28px 24px; }
+            .form-panel { padding: 32px 24px; }
         }
     </style>
 </head>
@@ -138,40 +122,47 @@
 <div class="shell">
     <div class="brand-panel">
         <div>
-            <span class="badge">SMART FINANCE</span>
-            <h1>Track every rupee, stress less.</h1>
-            <p>Log your income, watch where your money goes with live charts, and keep your monthly budget under control.</p>
+            <div class="logo-row">
+                <div class="logo-mark">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                </div>
+                <span>Expense Tracker</span>
+            </div>
+            <div class="brand-copy">
+                <h1>Your personal finance command center.</h1>
+                <p>Track income, categorize spending, and see where every rupee goes with live interactive analytics.</p>
+            </div>
         </div>
-        <div class="pills">
-            <span class="pill">Live Charts</span>
-            <span class="pill">Income &amp; Expenses</span>
-            <span class="pill">Cloud Synced</span>
+        <div class="feature-list">
+            <div class="feature-item"><span class="dot"></span><span>Instant balance &amp; savings overview</span></div>
+            <div class="feature-item"><span class="dot"></span><span>Interactive category &amp; cashflow charts</span></div>
+            <div class="feature-item"><span class="dot"></span><span>Filterable transaction history</span></div>
         </div>
     </div>
 
     <div class="form-panel">
         <h2>Welcome back</h2>
-        <p class="subtitle">Sign in to your Expense Tracker dashboard.</p>
+        <p class="subtitle">Sign in to your Expense Tracker account.</p>
 
         <div id="errBox" class="alert alert-error">Invalid email or password. Please try again.</div>
-        <div id="okBox" class="alert alert-success">Password updated! You can now log in.</div>
+        <div id="okBox" class="alert alert-success">Password updated! You can now sign in.</div>
 
         <form id="loginForm" action="login" method="post">
             <div class="field">
-                <label for="email">Email</label>
-                <input type="email" id="email" name="email" placeholder="you@example.com" required>
+                <label for="email">Email address</label>
+                <input type="email" id="email" name="email" autocomplete="email" placeholder="you@example.com" required>
             </div>
             <div class="field">
                 <label for="password">Password</label>
                 <div class="input-wrap">
-                    <input type="password" id="password" name="password" placeholder="Enter your password" required>
+                    <input type="password" id="password" name="password" autocomplete="current-password" placeholder="Enter your password" required>
                     <button type="button" class="toggle-pw" onclick="togglePw()">Show</button>
                 </div>
             </div>
             <div class="row-links">
                 <a href="forgot-password.html">Forgot password?</a>
             </div>
-            <button type="submit" class="btn-login">Sign In</button>
+            <button type="submit" class="btn-submit">Sign In</button>
         </form>
 
         <div class="footer-link">New here? <a href="register.html">Create an account</a></div>
