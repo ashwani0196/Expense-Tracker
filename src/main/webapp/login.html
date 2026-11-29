@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Login | Expense Tracker</title><link rel="stylesheet" href="style.css"></head>
+<body><main class="card"><h1>Welcome back</h1><p>Login to your Expense Tracker account.</p>
+<p id="message" class="message" aria-live="polite"></p>
+<form action="login" method="post"><label>Email</label><input type="email" name="email" required autocomplete="email"><label>Password</label><input type="password" name="password" required autocomplete="current-password"><button type="submit">Login</button></form>
+<p>New here? <a href="register.html">Create an account</a></p></main>
+<script>const p=new URLSearchParams(location.search);const m=document.getElementById('message');if(p.has('error'))m.textContent='Email or password is incorrect.';if(p.has('registered'))m.textContent='Registration successful. Please log in.';</script></body></html>

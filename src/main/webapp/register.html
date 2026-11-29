@@ -1,0 +1,6 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Register | Expense Tracker</title><link rel="stylesheet" href="style.css"></head>
+<body><main class="card"><h1>Create account</h1><p>Start tracking your expenses.</p><p id="message" class="message" aria-live="polite"></p>
+<form action="register" method="post"><label>Full name</label><input type="text" name="fullName" required maxlength="100" autocomplete="name"><label>Email</label><input type="email" name="email" required maxlength="150" autocomplete="email"><label>Password (at least 8 characters)</label><input type="password" name="password" required minlength="8" autocomplete="new-password"><button type="submit">Register</button></form>
+<p>Already registered? <a href="login.html">Login</a></p></main>
+<script>const p=new URLSearchParams(location.search);const m=document.getElementById('message');if(p.get('error')==='exists')m.textContent='This email is already registered.';else if(p.has('error'))m.textContent='Enter valid details. Password must be at least 8 characters.';</script></body></html>
