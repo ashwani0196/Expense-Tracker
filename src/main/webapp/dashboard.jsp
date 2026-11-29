@@ -18,7 +18,7 @@
     BigDecimal balance = (BigDecimal) request.getAttribute("balance");
     List<String[]> categories = (List<String[]>) request.getAttribute("categories");
     Map<String, BigDecimal> categoryTotals = (Map<String, BigDecimal>) request.getAttribute("categoryTotals");
-    List transactions = (List>) request.getAttribute("transactions");
+    List transactions = (List) request.getAttribute("transactions");
     String filterType = (String) request.getAttribute("filterType");
     if (totalIncome == null) totalIncome = BigDecimal.ZERO;
     if (totalExpense == null) totalExpense = BigDecimal.ZERO;
