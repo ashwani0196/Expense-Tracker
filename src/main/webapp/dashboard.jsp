@@ -21,6 +21,7 @@
     List<String[]> categories = (List<String[]>) request.getAttribute("categories");
     Map<String, BigDecimal> categoryTotals = (Map<String, BigDecimal>) request.getAttribute("categoryTotals");
     List transactions = (List) request.getAttribute("transactions");
+    List budgets = (List) request.getAttribute("budgets");
     List<String> availableMonths = (List<String>) request.getAttribute("availableMonths");
     String filterType = (String) request.getAttribute("filterType");
     String filterMonth = (String) request.getAttribute("filterMonth");
@@ -37,6 +38,7 @@
     if (categories == null) categories = new ArrayList<>();
     if (categoryTotals == null) categoryTotals = new LinkedHashMap<>();
     if (transactions == null) transactions = new ArrayList();
+    if (budgets == null) budgets = new ArrayList();
     if (availableMonths == null) availableMonths = new ArrayList<>();
     if (filterType == null) filterType = "all";
     if (filterMonth == null) filterMonth = "all";
@@ -143,6 +145,14 @@
         .insight-v { font-size: 17px; font-weight: 700; color: #0f172a; margin-top: 5px; }
         .insight-s { font-size: 12px; color: #64748b; margin-top: 3px; }
 
+        .budget-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+        .budget-item { border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 16px; background: #f8fafc; }
+        .budget-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 13px; font-weight: 600; }
+        .alert-pill { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+        .pill-ok { background: #ecfdf5; color: #047857; }
+        .pill-warn { background: #fef3c7; color: #b45309; }
+        .pill-over { background: #fee2e2; color: #b91c1c; }
+
         .analytics-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; }
         .card-title { font-size: 15px; font-weight: 600; color: #0f172a; margin-bottom: 16px; letter-spacing: -0.01em; }
         .donut-split { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: center; }
@@ -152,15 +162,12 @@
         .cat-name { display: flex; align-items: center; gap: 7px; font-weight: 500; color: #334155; }
         .cat-dot { width: 8px; height: 8px; border-radius: 50%; }
         .cat-amt { font-weight: 600; color: #0f172a; }
-        .bar-track { height: 6px; background: #f1f5f9; border-radius: 999px; overflow: hidden; }
+        .bar-track { height: 7px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
         .bar-fill { height: 100%; border-radius: 999px; }
 
         .history-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
         .filter-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
-        .search-input, .select-filter {
-            padding: 7px 11px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 12px;
-            background: #f8fafc; color: #0f172a;
-        }
+        .search-input, .select-filter { padding: 7px 11px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 12px; background: #f8fafc; color: #0f172a; }
         .search-input { width: 190px; }
         .filters { display: flex; background: #f1f5f9; padding: 3px; border-radius: 9px; gap: 2px; }
         .filter-btn { padding: 5px 12px; border-radius: 7px; text-decoration: none; font-size: 12px; font-weight: 600; color: #64748b; }
@@ -175,26 +182,26 @@
         .badge-expense { background: #fef2f2; color: #b91c1c; }
         .amt-inc { color: #059669; font-weight: 600; }
         .amt-exp { color: #dc2626; font-weight: 600; }
-        .btn-del {
-            background: #ffffff; border: 1px solid #e2e8f0; color: #64748b;
-            padding: 5px 10px; border-radius: 7px; cursor: pointer; font-size: 12px; font-weight: 500;
-        }
+        .btn-del { background: #ffffff; border: 1px solid #e2e8f0; color: #64748b; padding: 5px 10px; border-radius: 7px; cursor: pointer; font-size: 12px; font-weight: 500; }
         .btn-del:hover { background: #fef2f2; color: #dc2626; border-color: #fecaca; }
-        .empty { text-align: center; color: #94a3b8; padding: 32px 16px; font-size: 13px; }
+        .empty { text-align: center; color: #94a3b8; padding: 28px 16px; font-size: 13px; }
 
         .modal-backdrop {
             position: fixed; inset: 0; background: rgba(9, 9, 11, 0.55); backdrop-filter: blur(4px);
             display: none; align-items: center; justify-content: center; padding: 20px; z-index: 100;
         }
         .modal-backdrop.open { display: flex; }
-        .modal { width: 100%; max-width: 420px; background: #ffffff; border-radius: 18px; padding: 28px; box-shadow: 0 24px 60px rgba(0,0,0,0.25); }
-        .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+        .modal { width: 100%; max-width: 430px; background: #ffffff; border-radius: 18px; padding: 28px; box-shadow: 0 24px 60px rgba(0,0,0,0.25); }
+        .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
         .modal-head h3 { font-size: 18px; font-weight: 700; color: #09090b; }
         .btn-close { background: #f1f5f9; border: none; width: 28px; height: 28px; border-radius: 8px; cursor: pointer; font-weight: 700; color: #475569; }
+        .saved-toast { display: none; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; padding: 8px 12px; border-radius: 9px; font-size: 12px; font-weight: 600; margin-bottom: 14px; }
         .form-group { margin-bottom: 14px; }
         .form-group label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 6px; }
         .form-group input, .form-group select { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 14px; background: #f8fafc; }
-        .btn-submit { width: 100%; padding: 11px; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; color: #fff; cursor: pointer; margin-top: 6px; }
+        .modal-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+        .btn-submit { width: 100%; padding: 11px; border: none; border-radius: 10px; font-size: 13px; font-weight: 600; color: #fff; cursor: pointer; }
+        .btn-another { width: 100%; padding: 11px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 13px; font-weight: 600; background: #f8fafc; color: #0f172a; cursor: pointer; }
         .submit-green { background: #059669; }
         .submit-dark { background: #0f172a; }
 
@@ -228,6 +235,7 @@
         <nav class="nav-links">
             <a href="#overview" class="nav-item active">Overview</a>
             <a href="#insights" class="nav-item">Smart Insights</a>
+            <a href="#budgets" class="nav-item">Monthly Budgets</a>
             <a href="#analytics" class="nav-item">Analytics</a>
             <a href="#transactions" class="nav-item">Transactions</a>
         </nav>
@@ -315,6 +323,39 @@
                 <div class="insight-s">Average spend per day so far</div>
             </div>
         </div>
+    </section>
+
+    <section id="budgets" class="card">
+        <div class="history-head">
+            <div class="card-title" style="margin-bottom:0;">Monthly Category Budgets</div>
+            <button type="button" class="btn-action btn-outline" onclick="openModal('budgetModal')">+ Set Budget</button>
+        </div>
+        <% if (budgets.isEmpty()) { %>
+        <div class="empty">No monthly budgets set yet. Click <strong>+ Set Budget</strong> to track spending limits and alerts!</div>
+        <% } else { %>
+        <div class="budget-grid">
+            <% for (Object bObj : budgets) {
+                Map<String, String> b = (Map<String, String>) bObj;
+                String st = b.get("status");
+                int pctNum = Integer.parseInt(b.get("pct"));
+                int barW = Math.min(100, pctNum);
+                String barCol = "over".equals(st) ? "#ef4444" : ("warn".equals(st) ? "#f59e0b" : "#10b981");
+                String pillCls = "over".equals(st) ? "pill-over" : ("warn".equals(st) ? "pill-warn" : "pill-ok");
+                String pillTxt = "over".equals(st) ? "Over Budget" : ("warn".equals(st) ? "80%+ Alert" : "On Track");
+            %>
+            <div class="budget-item">
+                <div class="budget-top">
+                    <span><%= esc(b.get("category")) %></span>
+                    <span class="alert-pill <%= pillCls %>"><%= pillTxt %> (<%= esc(b.get("pct")) %>%)</span>
+                </div>
+                <div style="font-size:12px;color:#475569;margin-bottom:8px;" class="num">
+                    &#8377;<%= esc(b.get("spent")) %> spent of &#8377;<%= esc(b.get("limit")) %>
+                </div>
+                <div class="bar-track"><div class="bar-fill" style="width:<%= barW %>%; background:<%= barCol %>;"></div></div>
+            </div>
+            <% } %>
+        </div>
+        <% } %>
     </section>
 
     <section id="analytics" class="analytics-grid">
@@ -436,6 +477,7 @@
             <h3>Add Income</h3>
             <button type="button" class="btn-close" onclick="closeModal('incomeModal')">&#10005;</button>
         </div>
+        <div id="incomeToast" class="saved-toast">Saved! Add your next income entry.</div>
         <form action="add-income" method="post">
             <div class="form-group">
                 <label>Source</label>
@@ -453,7 +495,10 @@
                 <label>Date</label>
                 <input type="date" name="incomeDate" class="today-date" required>
             </div>
-            <button type="submit" class="btn-submit submit-green">Save Income</button>
+            <div class="modal-btns">
+                <button type="submit" class="btn-submit submit-green">Save Income</button>
+                <button type="submit" class="btn-another" onclick="sessionStorage.setItem('reopenModal','incomeModal')">Save &amp; Add Another</button>
+            </div>
         </form>
     </div>
 </div>
@@ -464,6 +509,7 @@
             <h3>Add Expense</h3>
             <button type="button" class="btn-close" onclick="closeModal('expenseModal')">&#10005;</button>
         </div>
+        <div id="expenseToast" class="saved-toast">Saved! Add your next expense entry.</div>
         <form action="add-expense" method="post">
             <div class="form-group">
                 <label>Category</label>
@@ -485,7 +531,34 @@
                 <label>Date</label>
                 <input type="date" name="expenseDate" class="today-date" required>
             </div>
-            <button type="submit" class="btn-submit submit-dark">Save Expense</button>
+            <div class="modal-btns">
+                <button type="submit" class="btn-submit submit-dark">Save Expense</button>
+                <button type="submit" class="btn-another" onclick="sessionStorage.setItem('reopenModal','expenseModal')">Save &amp; Add Another</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="budgetModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('budgetModal')">
+    <div class="modal">
+        <div class="modal-head">
+            <h3>Set Monthly Budget</h3>
+            <button type="button" class="btn-close" onclick="closeModal('budgetModal')">&#10005;</button>
+        </div>
+        <form action="set-budget" method="post">
+            <div class="form-group">
+                <label>Category</label>
+                <select name="categoryId" required>
+                    <% for (String[] cat : categories) { %>
+                    <option value="<%= esc(cat[0]) %>"><%= esc(cat[1]) %></option>
+                    <% } %>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Monthly Limit (&#8377;)</label>
+                <input type="number" step="0.01" min="1" name="monthlyLimit" placeholder="e.g. 5000" required>
+            </div>
+            <button type="submit" class="btn-submit submit-dark">Save Budget</button>
         </form>
     </div>
 </div>
@@ -497,13 +570,20 @@
     function openModal(id) { document.getElementById(id).classList.add('open'); }
     function closeModal(id) { document.getElementById(id).classList.remove('open'); }
     document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') { closeModal('incomeModal'); closeModal('expenseModal'); }
+        if (e.key === 'Escape') { closeModal('incomeModal'); closeModal('expenseModal'); closeModal('budgetModal'); }
     });
     function filterRows() {
         const q = document.getElementById('txSearch').value.toLowerCase();
         document.querySelectorAll('#txBody tr').forEach(function (row) {
             row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
         });
+    }
+    const reopen = sessionStorage.getItem('reopenModal');
+    if (reopen) {
+        sessionStorage.removeItem('reopenModal');
+        openModal(reopen);
+        const toast = document.getElementById(reopen === 'incomeModal' ? 'incomeToast' : 'expenseToast');
+        if (toast) toast.style.display = 'block';
     }
     if (sessionStorage.getItem('scrollY')) {
         window.scrollTo(0, parseInt(sessionStorage.getItem('scrollY'), 10));
