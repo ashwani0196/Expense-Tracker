@@ -255,6 +255,15 @@
         },
         options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
     });
+if (sessionStorage.getItem('scrollY')) {
+        window.scrollTo(0, parseInt(sessionStorage.getItem('scrollY'), 10));
+        sessionStorage.removeItem('scrollY');
+    }
+    document.querySelectorAll('form, .filter-btn').forEach(function (el) {
+        el.addEventListener(el.tagName === 'FORM' ? 'submit' : 'click', function () {
+            sessionStorage.setItem('scrollY', window.scrollY);
+        });
+    });
 </script>
 </body>
 </html>
