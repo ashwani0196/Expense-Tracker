@@ -1,5 +1,5 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
-<%@ page import="java.math.BigDecimal, java.util.*" %>
+<%@ page import="java.math.BigDecimal, java.math.RoundingMode, java.util.*" %>
 <%!
     private String esc(String s) {
         if (s == null) return "";
@@ -25,8 +25,17 @@
     if (balance == null) balance = BigDecimal.ZERO;
     if (categories == null) categories = new ArrayList<>();
     if (categoryTotals == null) categoryTotals = new LinkedHashMap<>();
-    if (transactions == null) transactions = new ArrayList<>();
+    if (transactions == null) transactions = new ArrayList();
     if (filterType == null) filterType = "all";
+
+    String initial = (userName != null && !userName.trim().isEmpty())
+            ? userName.trim().substring(0, 1).toUpperCase() : "U";
+    String savingsPct = "0";
+    if (totalIncome.compareTo(BigDecimal.ZERO) > 0) {
+        savingsPct = balance.multiply(new BigDecimal("100"))
+                .divide(totalIncome, 0, RoundingMode.HALF_UP).toPlainString();
+    }
+    String[] palette = {"#6366f1", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4"};
 %>
 <!DOCTYPE html>
 <html lang="en">
@@ -34,153 +43,282 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard — Expense Tracker</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-        body { background: #f3f5f9; color: #1e293b; min-height: 100vh; }
-        .navbar { background: #ffffff; padding: 16px 32px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
-        .navbar h1 { font-size: 20px; font-weight: 700; color: #0f172a; }
-        .nav-right { display: flex; align-items: center; gap: 16px; }
-        .nav-user { font-size: 14px; color: #475569; }
-        .btn-logout { background: #ef4444; color: #fff; border: none; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; text-decoration: none; font-size: 14px; }
-        .container { max-width: 1140px; margin: 28px auto; padding: 0 20px; display: grid; gap: 24px; }
-        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
-        .card { background: #ffffff; border-radius: 14px; padding: 22px; box-shadow: 0 2px 10px rgba(15,23,42,0.05); }
-        .kpi-label { font-size: 13px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; }
-        .kpi-value { font-size: 28px; font-weight: 700; margin-top: 8px; }
-        .income-color { color: #16a34a; }
-        .expense-color { color: #dc2626; }
-        .balance-color { color: #2563eb; }
-        .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; }
-        .card h2 { font-size: 17px; margin-bottom: 16px; color: #0f172a; }
-        .form-group { margin-bottom: 12px; }
-        .form-group label { display: block; font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 5px; }
-        .form-group input, .form-group select { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background: #fff; }
-        .btn-primary { width: 100%; padding: 11px; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; color: #fff; margin-top: 4px; }
-        .btn-green { background: #16a34a; }
-        .btn-blue { background: #2563eb; }
-        .chart-wrap { position: relative; height: 270px; display: flex; align-items: center; justify-content: center; }
-        .history-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
-        .filters { display: flex; gap: 8px; }
-        .filter-btn { padding: 6px 14px; border-radius: 20px; text-decoration: none; font-size: 13px; font-weight: 600; border: 1px solid #cbd5e1; color: #475569; background: #fff; }
-        .filter-btn.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif; }
+        html { scroll-behavior: smooth; }
+        body { background: #f6f7fb; color: #0f172a; min-height: 100vh; display: flex; }
+        .num { font-variant-numeric: tabular-nums; }
+
+        .sidebar {
+            width: 240px; background: #0f172a; color: #e2e8f0;
+            padding: 24px 16px; display: flex; flex-direction: column; justify-content: space-between;
+            position: sticky; top: 0; height: 100vh; flex-shrink: 0; border-right: 1px solid #1e293b;
+        }
+        .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; color: #ffffff; padding: 4px 10px 24px; }
+        .brand-icon {
+            width: 30px; height: 30px; border-radius: 8px;
+            background: linear-gradient(135deg, #6366f1, #4f46e5);
+            display: grid; place-items: center; box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
+        }
+        .nav-links { display: grid; gap: 4px; }
+        .nav-item {
+            display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+            border-radius: 10px; color: #94a3b8; text-decoration: none; font-size: 13px; font-weight: 500;
+            transition: all 0.15s ease;
+        }
+        .nav-item:hover, .nav-item.active { background: rgba(255,255,255,0.08); color: #ffffff; }
+        .side-footer { border-top: 1px solid #1e293b; padding-top: 16px; display: grid; gap: 12px; }
+        .user-row { display: flex; align-items: center; gap: 10px; padding: 0 6px; }
+        .avatar {
+            width: 32px; height: 32px; border-radius: 50%; background: #6366f1; color: #fff;
+            display: grid; place-items: center; font-size: 12px; font-weight: 700; flex-shrink: 0;
+        }
+        .user-name { font-size: 13px; font-weight: 600; color: #f8fafc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .user-role { font-size: 11px; color: #64748b; }
+        .btn-logout {
+            display: block; text-align: center; padding: 8px 12px; border-radius: 9px;
+            background: rgba(239, 68, 68, 0.12); color: #fca5a5; text-decoration: none;
+            font-size: 12px; font-weight: 600; transition: all 0.15s ease;
+        }
+        .btn-logout:hover { background: #ef4444; color: #ffffff; }
+
+        .main { flex: 1; min-width: 0; padding: 28px 32px 56px; max-width: 1200px; margin: 0 auto; display: grid; gap: 22px; }
+        .mobile-bar { display: none; justify-content: space-between; align-items: center; padding-bottom: 12px; border-bottom: 1px solid #e2e8f0; }
+        .page-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; }
+        .page-head h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.03em; color: #09090b; }
+        .page-head p { font-size: 13px; color: #64748b; margin-top: 3px; }
+        .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+        .btn-action {
+            display: inline-flex; align-items: center; gap: 7px; padding: 10px 16px;
+            border-radius: 10px; font-size: 13px; font-weight: 600; border: none; cursor: pointer;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .btn-action:hover { transform: translateY(-1px); }
+        .btn-income { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+        .btn-expense { background: #0f172a; color: #ffffff; }
+        .btn-expense:hover { background: #1e293b; box-shadow: 0 8px 20px rgba(15, 23, 42, 0.18); }
+
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 16px; }
+        .card {
+            background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px;
+            padding: 22px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .card:hover { border-color: #cbd5e1; box-shadow: 0 10px 26px rgba(15, 23, 42, 0.05); }
+        .kpi-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .kpi-label { font-size: 13px; font-weight: 500; color: #64748b; }
+        .kpi-icon { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; }
+        .icon-green { background: #ecfdf5; color: #059669; }
+        .icon-red { background: #fef2f2; color: #dc2626; }
+        .icon-indigo { background: #eef2ff; color: #4f46e5; }
+        .kpi-value { font-size: 28px; font-weight: 700; letter-spacing: -0.03em; color: #09090b; }
+        .kpi-sub { font-size: 12px; color: #64748b; margin-top: 6px; display: flex; align-items: center; gap: 6px; }
+        .rate-pill { background: #eef2ff; color: #4f46e5; padding: 2px 8px; border-radius: 999px; font-weight: 600; font-size: 11px; }
+
+        .analytics-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; }
+        .card-title { font-size: 15px; font-weight: 600; color: #0f172a; margin-bottom: 16px; letter-spacing: -0.01em; }
+        .donut-split { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: center; }
+        .chart-wrap { position: relative; height: 230px; display: flex; align-items: center; justify-content: center; }
+        .cat-bars { display: grid; gap: 12px; }
+        .cat-row-top { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 5px; }
+        .cat-name { display: flex; align-items: center; gap: 7px; font-weight: 500; color: #334155; }
+        .cat-dot { width: 8px; height: 8px; border-radius: 50%; }
+        .cat-amt { font-weight: 600; color: #0f172a; }
+        .bar-track { height: 6px; background: #f1f5f9; border-radius: 999px; overflow: hidden; }
+        .bar-fill { height: 100%; border-radius: 999px; transition: width 0.4s ease; }
+
+        .history-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+        .history-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .search-input {
+            padding: 7px 12px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 13px;
+            background: #f8fafc; width: 210px; transition: all 0.15s ease;
+        }
+        .search-input:focus { outline: none; background: #fff; border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12); }
+        .filters { display: flex; background: #f1f5f9; padding: 3px; border-radius: 9px; gap: 2px; }
+        .filter-btn { padding: 5px 12px; border-radius: 7px; text-decoration: none; font-size: 12px; font-weight: 600; color: #64748b; }
+        .filter-btn.active { background: #ffffff; color: #0f172a; box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+
         table { width: 100%; border-collapse: collapse; }
-        th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid #e2e8f0; font-size: 14px; }
-        th { color: #64748b; font-size: 12px; text-transform: uppercase; }
-        .badge { padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; }
-        .badge-income { background: #dcfce7; color: #15803d; }
-        .badge-expense { background: #fee2e2; color: #b91c1c; }
-        .btn-del { background: transparent; border: 1px solid #fca5a5; color: #dc2626; padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; }
-        .empty { text-align: center; color: #94a3b8; padding: 24px; font-size: 14px; }
+        th, td { text-align: left; padding: 13px 12px; border-bottom: 1px solid #f1f5f9; font-size: 13px; }
+        th { color: #64748b; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+        tbody tr:hover { background: #f8fafc; }
+        .badge { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+        .badge-income { background: #ecfdf5; color: #047857; }
+        .badge-expense { background: #fef2f2; color: #b91c1c; }
+        .amt-inc { color: #059669; font-weight: 600; }
+        .amt-exp { color: #dc2626; font-weight: 600; }
+        .btn-del {
+            background: #ffffff; border: 1px solid #e2e8f0; color: #64748b;
+            padding: 5px 10px; border-radius: 7px; cursor: pointer; font-size: 12px; font-weight: 500;
+        }
+        .btn-del:hover { background: #fef2f2; color: #dc2626; border-color: #fecaca; }
+        .empty { text-align: center; color: #94a3b8; padding: 32px 16px; font-size: 13px; }
+
+        .modal-backdrop {
+            position: fixed; inset: 0; background: rgba(9, 9, 11, 0.55); backdrop-filter: blur(4px);
+            display: none; align-items: center; justify-content: center; padding: 20px; z-index: 100;
+        }
+        .modal-backdrop.open { display: flex; }
+        .modal { width: 100%; max-width: 420px; background: #ffffff; border-radius: 18px; padding: 28px; box-shadow: 0 24px 60px rgba(0,0,0,0.25); }
+        .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+        .modal-head h3 { font-size: 18px; font-weight: 700; color: #09090b; }
+        .btn-close { background: #f1f5f9; border: none; width: 28px; height: 28px; border-radius: 8px; cursor: pointer; font-weight: 700; color: #475569; }
+        .form-group { margin-bottom: 14px; }
+        .form-group label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 6px; }
+        .form-group input, .form-group select { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 14px; background: #f8fafc; }
+        .form-group input:focus, .form-group select:focus { outline: none; background: #fff; border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14); }
+        .btn-submit { width: 100%; padding: 11px; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; color: #fff; cursor: pointer; margin-top: 6px; }
+        .submit-green { background: #059669; }
+        .submit-dark { background: #0f172a; }
+
+        @media (max-width: 960px) {
+            .analytics-grid, .donut-split { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 820px) {
+            body { display: block; }
+            .sidebar { display: none; }
+            .mobile-bar { display: flex; }
+            .main { padding: 18px 16px 40px; }
+            .search-input { width: 100%; }
+        }
     </style>
 </head>
 <body>
-<nav class="navbar">
-    <h1>Expense Tracker</h1>
-    <div class="nav-right">
-        <span class="nav-user">Hello, <strong><%= esc(userName) %></strong></span>
-        <a href="logout" class="btn-logout">Logout</a>
+<aside class="sidebar">
+    <div>
+        <div class="brand">
+            <div class="brand-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            </div>
+            <span>Expense Tracker</span>
+        </div>
+        <nav class="nav-links">
+            <a href="#overview" class="nav-item active">Overview</a>
+            <a href="#analytics" class="nav-item">Analytics</a>
+            <a href="#transactions" class="nav-item">Transactions</a>
+        </nav>
     </div>
-</nav>
-
-<div class="container">
-    <div class="kpi-grid">
-        <div class="card">
-            <div class="kpi-label">Total Income</div>
-            <div class="kpi-value income-color">&#8377;<%= totalIncome.toPlainString() %></div>
-        </div>
-        <div class="card">
-            <div class="kpi-label">Total Expenses</div>
-            <div class="kpi-value expense-color">&#8377;<%= totalExpense.toPlainString() %></div>
-        </div>
-        <div class="card">
-            <div class="kpi-label">Remaining Balance</div>
-            <div class="kpi-value balance-color">&#8377;<%= balance.toPlainString() %></div>
-        </div>
-    </div>
-
-    <div class="two-col">
-        <div class="card">
-            <h2>Add Income</h2>
-            <form action="add-income" method="post">
-                <div class="form-group">
-                    <label>Source</label>
-                    <input type="text" name="source" placeholder="e.g. Salary, Freelance, Allowance" required>
-                </div>
-                <div class="form-group">
-                    <label>Amount (&#8377;)</label>
-                    <input type="number" step="0.01" min="0.01" name="amount" placeholder="0.00" required>
-                </div>
-                <div class="form-group">
-                    <label>Description</label>
-                    <input type="text" name="description" placeholder="Optional note">
-                </div>
-                <div class="form-group">
-                    <label>Date</label>
-                    <input type="date" name="incomeDate" class="today-date" required>
-                </div>
-                <button type="submit" class="btn-primary btn-green">+ Add Income</button>
-            </form>
-        </div>
-
-        <div class="card">
-            <h2>Add Expense</h2>
-            <form action="add-expense" method="post">
-                <div class="form-group">
-                    <label>Category</label>
-                    <select name="categoryId" required>
-                        <% for (String[] cat : categories) { %>
-                        <option value="<%= esc(cat[0]) %>"><%= esc(cat[1]) %></option>
-                        <% } %>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label>Amount (&#8377;)</label>
-                    <input type="number" step="0.01" min="0.01" name="amount" placeholder="0.00" required>
-                </div>
-                <div class="form-group">
-                    <label>Description</label>
-                    <input type="text" name="description" placeholder="Optional note">
-                </div>
-                <div class="form-group">
-                    <label>Date</label>
-                    <input type="date" name="expenseDate" class="today-date" required>
-                </div>
-                <button type="submit" class="btn-primary btn-blue">+ Add Expense</button>
-            </form>
-        </div>
-    </div>
-
-    <div class="two-col">
-        <div class="card">
-            <h2>Expenses by Category</h2>
-            <div class="chart-wrap">
-                <% if (categoryTotals.isEmpty()) { %>
-                <div class="empty">Add an expense to see the category chart.</div>
-                <% } else { %>
-                <canvas id="categoryChart"></canvas>
-                <% } %>
+    <div class="side-footer">
+        <div class="user-row">
+            <div class="avatar"><%= esc(initial) %></div>
+            <div>
+                <div class="user-name"><%= esc(userName) %></div>
+                <div class="user-role">Personal Ledger</div>
             </div>
         </div>
-        <div class="card">
-            <h2>Income vs Expenses</h2>
-            <div class="chart-wrap">
-                <canvas id="summaryChart"></canvas>
-            </div>
+        <a href="logout" class="btn-logout">Sign Out</a>
+    </div>
+</aside>
+
+<main class="main">
+    <div class="mobile-bar">
+        <strong>Expense Tracker</strong>
+        <a href="logout" style="color:#dc2626;font-size:13px;font-weight:600;text-decoration:none;">Sign Out</a>
+    </div>
+
+    <div id="overview" class="page-head">
+        <div>
+            <h1>Financial Overview</h1>
+            <p>Welcome back, <%= esc(userName) %>. Here is your live spending summary.</p>
+        </div>
+        <div class="actions">
+            <button type="button" class="btn-action btn-income" onclick="openModal('incomeModal')">+ Add Income</button>
+            <button type="button" class="btn-action btn-expense" onclick="openModal('expenseModal')">+ Add Expense</button>
         </div>
     </div>
 
-    <div class="card">
-        <div class="history-header">
-            <h2 style="margin-bottom:0;">Transaction History</h2>
-            <div class="filters">
-                <a href="dashboard?type=all" class="filter-btn <%= "all".equals(filterType) ? "active" : "" %>">All</a>
-                <a href="dashboard?type=income" class="filter-btn <%= "income".equals(filterType) ? "active" : "" %>">Income</a>
-                <a href="dashboard?type=expense" class="filter-btn <%= "expense".equals(filterType) ? "active" : "" %>">Expenses</a>
+    <section class="kpi-grid">
+        <div class="card">
+            <div class="kpi-top">
+                <span class="kpi-label">Total Income</span>
+                <div class="kpi-icon icon-green">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+                </div>
+            </div>
+            <div class="kpi-value num">&#8377;<%= totalIncome.toPlainString() %></div>
+            <div class="kpi-sub">All recorded earnings</div>
+        </div>
+
+        <div class="card">
+            <div class="kpi-top">
+                <span class="kpi-label">Total Expenses</span>
+                <div class="kpi-icon icon-red">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+                </div>
+            </div>
+            <div class="kpi-value num">&#8377;<%= totalExpense.toPlainString() %></div>
+            <div class="kpi-sub">Across <%= categoryTotals.size() %> active categories</div>
+        </div>
+
+        <div class="card">
+            <div class="kpi-top">
+                <span class="kpi-label">Net Balance</span>
+                <div class="kpi-icon icon-indigo">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+                </div>
+            </div>
+            <div class="kpi-value num">&#8377;<%= balance.toPlainString() %></div>
+            <div class="kpi-sub"><span class="rate-pill"><%= esc(savingsPct) %>% saved</span><span>of total income</span></div>
+        </div>
+    </section>
+
+    <section id="analytics" class="analytics-grid">
+        <div class="card">
+            <div class="card-title">Spending Breakdown</div>
+            <% if (categoryTotals.isEmpty()) { %>
+            <div class="empty">Add an expense to unlock your category chart &amp; progress bars.</div>
+            <% } else { %>
+            <div class="donut-split">
+                <div class="chart-wrap"><canvas id="categoryChart"></canvas></div>
+                <div class="cat-bars">
+                    <% int idx = 0;
+                       for (Map.Entry<String, BigDecimal> entry : categoryTotals.entrySet()) {
+                           String color = palette[idx % palette.length];
+                           idx++;
+                           int pct = 0;
+                           if (totalExpense.compareTo(BigDecimal.ZERO) > 0) {
+                               pct = entry.getValue().multiply(new BigDecimal("100"))
+                                       .divide(totalExpense, 0, RoundingMode.HALF_UP).intValue();
+                           }
+                    %>
+                    <div>
+                        <div class="cat-row-top">
+                            <span class="cat-name"><span class="cat-dot" style="background:<%= color %>;"></span><%= esc(entry.getKey()) %></span>
+                            <span class="cat-amt num">&#8377;<%= entry.getValue().toPlainString() %> (<%= pct %>%)</span>
+                        </div>
+                        <div class="bar-track"><div class="bar-fill" style="width:<%= pct %>%; background:<%= color %>;"></div></div>
+                    </div>
+                    <% } %>
+                </div>
+            </div>
+            <% } %>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Cashflow Comparison</div>
+            <div class="chart-wrap"><canvas id="summaryChart"></canvas></div>
+        </div>
+    </section>
+
+    <section id="transactions" class="card">
+        <div class="history-head">
+            <div class="card-title" style="margin-bottom:0;">Transaction History</div>
+            <div class="history-controls">
+                <input type="text" id="txSearch" class="search-input" placeholder="Search transactions..." oninput="filterRows()">
+                <div class="filters">
+                    <a href="dashboard?type=all" class="filter-btn <%= "all".equals(filterType) ? "active" : "" %>">All</a>
+                    <a href="dashboard?type=income" class="filter-btn <%= "income".equals(filterType) ? "active" : "" %>">Income</a>
+                    <a href="dashboard?type=expense" class="filter-btn <%= "expense".equals(filterType) ? "active" : "" %>">Expenses</a>
+                </div>
             </div>
         </div>
+
         <% if (transactions.isEmpty()) { %>
-        <div class="empty">No transactions yet. Add your first income or expense above!</div>
+        <div class="empty">No transactions yet. Click <strong>+ Add Income</strong> or <strong>+ Add Expense</strong> above!</div>
         <% } else { %>
         <div style="overflow-x:auto;">
             <table>
@@ -194,19 +332,17 @@
                     <th>Action</th>
                 </tr>
                 </thead>
-                <tbody>
-                <% for (Object txObj : transactions){
-                    Map<String,String>tx=(Map<String,String>)txObj;
+                <tbody id="txBody">
+                <% for (Object txObj : transactions) {
+                    Map<String, String> tx = (Map<String, String>) txObj;
                     boolean isInc = "income".equals(tx.get("type"));
                 %>
                 <tr>
-                    <td><%= esc(tx.get("date")) %></td>
+                    <td class="num"><%= esc(tx.get("date")) %></td>
                     <td><span class="badge <%= isInc ? "badge-income" : "badge-expense" %>"><%= isInc ? "Income" : "Expense" %></span></td>
-                    <td><%= esc(tx.get("label")) %></td>
-                    <td><%= esc(tx.get("description")) %></td>
-                    <td class="<%= isInc ? "income-color" : "expense-color" %>" style="font-weight:600;">
-                        <%= isInc ? "+" : "-" %>&#8377;<%= esc(tx.get("amount")) %>
-                    </td>
+                    <td style="font-weight:500;"><%= esc(tx.get("label")) %></td>
+                    <td style="color:#64748b;"><%= esc(tx.get("description")) %></td>
+                    <td class="num <%= isInc ? "amt-inc" : "amt-exp" %>"><%= isInc ? "+" : "-" %>&#8377;<%= esc(tx.get("amount")) %></td>
                     <td>
                         <form action="delete-transaction" method="post" style="display:inline;">
                             <input type="hidden" name="type" value="<%= esc(tx.get("type")) %>">
@@ -220,12 +356,92 @@
             </table>
         </div>
         <% } %>
+    </section>
+</main>
+
+<div id="incomeModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('incomeModal')">
+    <div class="modal">
+        <div class="modal-head">
+            <h3>Add Income</h3>
+            <button type="button" class="btn-close" onclick="closeModal('incomeModal')">&#10005;</button>
+        </div>
+        <form action="add-income" method="post">
+            <div class="form-group">
+                <label>Source</label>
+                <input type="text" name="source" placeholder="e.g. Salary, Freelance, Pocket Money" required>
+            </div>
+            <div class="form-group">
+                <label>Amount (&#8377;)</label>
+                <input type="number" step="0.01" min="0.01" name="amount" placeholder="0.00" required>
+            </div>
+            <div class="form-group">
+                <label>Description</label>
+                <input type="text" name="description" placeholder="Optional note">
+            </div>
+            <div class="form-group">
+                <label>Date</label>
+                <input type="date" name="incomeDate" class="today-date" required>
+            </div>
+            <button type="submit" class="btn-submit submit-green">Save Income</button>
+        </form>
+    </div>
+</div>
+
+<div id="expenseModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('expenseModal')">
+    <div class="modal">
+        <div class="modal-head">
+            <h3>Add Expense</h3>
+            <button type="button" class="btn-close" onclick="closeModal('expenseModal')">&#10005;</button>
+        </div>
+        <form action="add-expense" method="post">
+            <div class="form-group">
+                <label>Category</label>
+                <select name="categoryId" required>
+                    <% for (String[] cat : categories) { %>
+                    <option value="<%= esc(cat[0]) %>"><%= esc(cat[1]) %></option>
+                    <% } %>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Amount (&#8377;)</label>
+                <input type="number" step="0.01" min="0.01" name="amount" placeholder="0.00" required>
+            </div>
+            <div class="form-group">
+                <label>Description</label>
+                <input type="text" name="description" placeholder="Optional note">
+            </div>
+            <div class="form-group">
+                <label>Date</label>
+                <input type="date" name="expenseDate" class="today-date" required>
+            </div>
+            <button type="submit" class="btn-submit submit-dark">Save Expense</button>
+        </form>
     </div>
 </div>
 
 <script>
     document.querySelectorAll('.today-date').forEach(function (el) {
         if (!el.value) el.value = new Date().toISOString().split('T')[0];
+    });
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { closeModal('incomeModal'); closeModal('expenseModal'); }
+    });
+    function filterRows() {
+        const q = document.getElementById('txSearch').value.toLowerCase();
+        document.querySelectorAll('#txBody tr').forEach(function (row) {
+            row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+        });
+    }
+    if (sessionStorage.getItem('scrollY')) {
+        window.scrollTo(0, parseInt(sessionStorage.getItem('scrollY'), 10));
+        sessionStorage.removeItem('scrollY');
+    }
+    document.querySelectorAll('form, .filter-btn').forEach(function (el) {
+        el.addEventListener(el.tagName === 'FORM' ? 'submit' : 'click', function () {
+            sessionStorage.setItem('scrollY', window.scrollY);
+        });
     });
 
     <% if (!categoryTotals.isEmpty()) { %>
@@ -235,10 +451,11 @@
             labels: [<% int i = 0; for (String k : categoryTotals.keySet()) { %><%= i++ > 0 ? "," : "" %>"<%= esc(k) %>"<% } %>],
             datasets: [{
                 data: [<% int j = 0; for (BigDecimal v : categoryTotals.values()) { %><%= j++ > 0 ? "," : "" %><%= v.toPlainString() %><% } %>],
-                backgroundColor: ['#2563eb', '#16a34a', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4']
+                backgroundColor: ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4'],
+                borderWidth: 0, hoverOffset: 6
             }]
         },
-        options: { responsive: true, maintainAspectRatio: false }
+        options: { responsive: true, maintainAspectRatio: false, cutout: '72%', plugins: { legend: { display: false } } }
     });
     <% } %>
 
@@ -249,20 +466,18 @@
             datasets: [{
                 label: 'Amount (INR)',
                 data: [<%= totalIncome.toPlainString() %>, <%= totalExpense.toPlainString() %>],
-                backgroundColor: ['#16a34a', '#dc2626'],
-                borderRadius: 8
+                backgroundColor: ['#10b981', '#ef4444'],
+                borderRadius: 10, barThickness: 56
             }]
         },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
-    });
-if (sessionStorage.getItem('scrollY')) {
-        window.scrollTo(0, parseInt(sessionStorage.getItem('scrollY'), 10));
-        sessionStorage.removeItem('scrollY');
-    }
-    document.querySelectorAll('form, .filter-btn').forEach(function (el) {
-        el.addEventListener(el.tagName === 'FORM' ? 'submit' : 'click', function () {
-            sessionStorage.setItem('scrollY', window.scrollY);
-        });
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                y: { grid: { color: '#f1f5f9' }, border: { display: false } },
+                x: { grid: { display: false }, border: { display: false } }
+            }
+        }
     });
 </script>
 </body>
