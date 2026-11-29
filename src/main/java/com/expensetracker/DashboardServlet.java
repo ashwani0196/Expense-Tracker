@@ -39,7 +39,7 @@ public class DashboardServlet extends HttpServlet {
         BigDecimal totalExpense = BigDecimal.ZERO;
         List<String[]> categories = new ArrayList<>();
         Map<String, BigDecimal> categoryTotals = new LinkedHashMap<>();
-        List> transactions = new ArrayList<>();
+        List transactions = new ArrayList<>();
 
         try (Connection conn = DBConnection.getConnection()) {
             try (PreparedStatement ps = conn.prepareStatement(
