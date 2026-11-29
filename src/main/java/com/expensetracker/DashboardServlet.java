@@ -8,14 +8,15 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.TreeSet;
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
@@ -44,40 +45,48 @@ public class DashboardServlet extends HttpServlet {
         if (filterCategory == null || filterCategory.isEmpty()) filterCategory = "all";
         String filterDate = request.getParameter("date");
         if (filterDate == null) filterDate = "";
+        String calMonthParam = request.getParameter("calMonth");
+
+        YearMonth nowYm = YearMonth.now();
+        String thisMonth = nowYm.toString();
+        String lastMonth = nowYm.minusMonths(1).toString();
+
+        YearMonth calYm = nowYm;
+        if (calMonthParam != null && !calMonthParam.isEmpty()) {
+            try { calYm = YearMonth.parse(calMonthParam); } catch (Exception ignored) {}
+        } else if (!"all".equals(filterMonth)) {
+            try { calYm = YearMonth.parse(filterMonth); } catch (Exception ignored) {}
+        }
+        String calendarMonth = calYm.toString();
+        String prevCalMonth = calYm.minusMonths(1).toString();
+        String nextCalMonth = calYm.plusMonths(1).toString();
+        String calendarMonthLabel = calYm.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH));
+
+        Map<String, BigDecimal[]> last6Months = new LinkedHashMap<>();
+        DateTimeFormatter shortFmt = DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH);
+        Map<String, String> monthLabels = new LinkedHashMap<>();
+        for (int i = 5; i >= 0; i--) {
+            YearMonth ym = nowYm.minusMonths(i);
+            String key = ym.toString();
+            last6Months.put(key, new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
+            monthLabels.put(key, ym.format(shortFmt));
+        }
 
         BigDecimal totalIncome = BigDecimal.ZERO;
         BigDecimal totalExpense = BigDecimal.ZERO;
         BigDecimal thisMonthExpense = BigDecimal.ZERO;
         BigDecimal lastMonthExpense = BigDecimal.ZERO;
+        BigDecimal selectedDateTotal = BigDecimal.ZERO;
+        BigDecimal maxDailySpend = BigDecimal.ZERO;
         List<String[]> categories = new ArrayList<>();
         Map<String, BigDecimal> categoryTotals = new LinkedHashMap<>();
         Map<Integer, BigDecimal> dailyTotals = new HashMap<>();
-        Map<String, BigDecimal[]> monthlySummary = new TreeMap<>();
+        Map<Integer, Integer> dailyCounts = new HashMap<>();
         List transactions = new ArrayList();
         List budgets = new ArrayList();
         Set<String> availableMonths = new TreeSet<>(Collections.reverseOrder());
 
-        String thisMonth = YearMonth.now().toString();
-        String lastMonth = YearMonth.now().minusMonths(1).toString();
-        String calendarMonth = (!"all".equals(filterMonth)) ? filterMonth : thisMonth;
-
         try (Connection conn = DBConnection.getConnection()) {
-            try (PreparedStatement ps = conn.prepareStatement(
-                    "SELECT COALESCE(SUM(amount), 0) FROM incomes WHERE user_id = ?")) {
-                ps.setInt(1, userId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) totalIncome = rs.getBigDecimal(1);
-                }
-            }
-
-            try (PreparedStatement ps = conn.prepareStatement(
-                    "SELECT COALESCE(SUM(amount), 0) FROM expenses WHERE user_id = ?")) {
-                ps.setInt(1, userId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) totalExpense = rs.getBigDecimal(1);
-                }
-            }
-
             try (PreparedStatement ps = conn.prepareStatement(
                     "SELECT id, category_name FROM categories ORDER BY id");
                  ResultSet rs = ps.executeQuery()) {
@@ -149,17 +158,24 @@ public class DashboardServlet extends HttpServlet {
                         String ym = dateStr.substring(0, 7);
                         availableMonths.add(ym);
 
-                        BigDecimal[] mPair = monthlySummary.computeIfAbsent(
-                                ym, k -> new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
+                        BigDecimal[] mPair = last6Months.get(ym);
                         if ("income".equals(rowType)) {
-                            mPair[0] = mPair[0].add(amt);
+                            totalIncome = totalIncome.add(amt);
+                            if (mPair != null) mPair[0] = mPair[0].add(amt);
                         } else {
-                            mPair[1] = mPair[1].add(amt);
+                            totalExpense = totalExpense.add(amt);
+                            if (mPair != null) mPair[1] = mPair[1].add(amt);
                             if (ym.equals(thisMonth)) thisMonthExpense = thisMonthExpense.add(amt);
                             else if (ym.equals(lastMonth)) lastMonthExpense = lastMonthExpense.add(amt);
                             if (ym.equals(calendarMonth)) {
                                 int day = Integer.parseInt(dateStr.substring(8, 10));
-                                dailyTotals.put(day, dailyTotals.getOrDefault(day, BigDecimal.ZERO).add(amt));
+                                BigDecimal newDayTotal = dailyTotals.getOrDefault(day, BigDecimal.ZERO).add(amt);
+                                dailyTotals.put(day, newDayTotal);
+                                dailyCounts.put(day, dailyCounts.getOrDefault(day, 0) + 1);
+                                if (newDayTotal.compareTo(maxDailySpend) > 0) maxDailySpend = newDayTotal;
+                            }
+                            if (!filterDate.isEmpty() && filterDate.equals(dateStr)) {
+                                selectedDateTotal = selectedDateTotal.add(amt);
                             }
                         }
 
@@ -212,8 +228,16 @@ public class DashboardServlet extends HttpServlet {
         request.setAttribute("categories", categories);
         request.setAttribute("categoryTotals", categoryTotals);
         request.setAttribute("dailyTotals", dailyTotals);
-        request.setAttribute("monthlySummary", monthlySummary);
+        request.setAttribute("dailyCounts", dailyCounts);
+        request.setAttribute("maxDailySpend", maxDailySpend);
+        request.setAttribute("selectedDateTotal", selectedDateTotal);
+        request.setAttribute("last6Months", last6Months);
+        request.setAttribute("monthLabels", monthLabels);
         request.setAttribute("calendarMonth", calendarMonth);
+        request.setAttribute("prevCalMonth", prevCalMonth);
+        request.setAttribute("nextCalMonth", nextCalMonth);
+        request.setAttribute("calendarMonthLabel", calendarMonthLabel);
+        request.setAttribute("todayDate", LocalDate.now().toString());
         request.setAttribute("transactions", transactions);
         request.setAttribute("budgets", budgets);
         request.setAttribute("availableMonths", new ArrayList<>(availableMonths));
