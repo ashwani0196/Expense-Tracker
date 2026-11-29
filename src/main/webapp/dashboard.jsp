@@ -16,17 +16,34 @@
     BigDecimal totalIncome = (BigDecimal) request.getAttribute("totalIncome");
     BigDecimal totalExpense = (BigDecimal) request.getAttribute("totalExpense");
     BigDecimal balance = (BigDecimal) request.getAttribute("balance");
+    BigDecimal thisMonthExpense = (BigDecimal) request.getAttribute("thisMonthExpense");
+    BigDecimal dailyAvg = (BigDecimal) request.getAttribute("dailyAvg");
     List<String[]> categories = (List<String[]>) request.getAttribute("categories");
     Map<String, BigDecimal> categoryTotals = (Map<String, BigDecimal>) request.getAttribute("categoryTotals");
     List transactions = (List) request.getAttribute("transactions");
+    List<String> availableMonths = (List<String>) request.getAttribute("availableMonths");
     String filterType = (String) request.getAttribute("filterType");
+    String filterMonth = (String) request.getAttribute("filterMonth");
+    String filterCategory = (String) request.getAttribute("filterCategory");
+    String topCategory = (String) request.getAttribute("topCategory");
+    Integer topCategoryPctObj = (Integer) request.getAttribute("topCategoryPct");
+    String monthTrend = (String) request.getAttribute("monthTrend");
+
     if (totalIncome == null) totalIncome = BigDecimal.ZERO;
     if (totalExpense == null) totalExpense = BigDecimal.ZERO;
     if (balance == null) balance = BigDecimal.ZERO;
+    if (thisMonthExpense == null) thisMonthExpense = BigDecimal.ZERO;
+    if (dailyAvg == null) dailyAvg = BigDecimal.ZERO;
     if (categories == null) categories = new ArrayList<>();
     if (categoryTotals == null) categoryTotals = new LinkedHashMap<>();
     if (transactions == null) transactions = new ArrayList();
+    if (availableMonths == null) availableMonths = new ArrayList<>();
     if (filterType == null) filterType = "all";
+    if (filterMonth == null) filterMonth = "all";
+    if (filterCategory == null) filterCategory = "all";
+    if (topCategory == null) topCategory = "None yet";
+    int topCategoryPct = topCategoryPctObj != null ? topCategoryPctObj : 0;
+    if (monthTrend == null) monthTrend = "No prior month data";
 
     String initial = (userName != null && !userName.trim().isEmpty())
             ? userName.trim().substring(0, 1).toUpperCase() : "U";
@@ -95,12 +112,13 @@
         .btn-action {
             display: inline-flex; align-items: center; gap: 7px; padding: 10px 16px;
             border-radius: 10px; font-size: 13px; font-weight: 600; border: none; cursor: pointer;
-            transition: transform 0.15s ease, box-shadow 0.15s ease;
+            text-decoration: none; transition: transform 0.15s ease, box-shadow 0.15s ease;
         }
         .btn-action:hover { transform: translateY(-1px); }
         .btn-income { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
         .btn-expense { background: #0f172a; color: #ffffff; }
-        .btn-expense:hover { background: #1e293b; box-shadow: 0 8px 20px rgba(15, 23, 42, 0.18); }
+        .btn-outline { background: #ffffff; color: #334155; border: 1px solid #e2e8f0; padding: 7px 12px; font-size: 12px; }
+        .btn-outline:hover { background: #f8fafc; border-color: #cbd5e1; }
 
         .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 16px; }
         .card {
@@ -119,6 +137,12 @@
         .kpi-sub { font-size: 12px; color: #64748b; margin-top: 6px; display: flex; align-items: center; gap: 6px; }
         .rate-pill { background: #eef2ff; color: #4f46e5; padding: 2px 8px; border-radius: 999px; font-weight: 600; font-size: 11px; }
 
+        .insights-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+        .insight-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 16px; }
+        .insight-k { font-size: 11px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.04em; }
+        .insight-v { font-size: 17px; font-weight: 700; color: #0f172a; margin-top: 5px; }
+        .insight-s { font-size: 12px; color: #64748b; margin-top: 3px; }
+
         .analytics-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; }
         .card-title { font-size: 15px; font-weight: 600; color: #0f172a; margin-bottom: 16px; letter-spacing: -0.01em; }
         .donut-split { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: center; }
@@ -129,15 +153,15 @@
         .cat-dot { width: 8px; height: 8px; border-radius: 50%; }
         .cat-amt { font-weight: 600; color: #0f172a; }
         .bar-track { height: 6px; background: #f1f5f9; border-radius: 999px; overflow: hidden; }
-        .bar-fill { height: 100%; border-radius: 999px; transition: width 0.4s ease; }
+        .bar-fill { height: 100%; border-radius: 999px; }
 
-        .history-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
-        .history-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-        .search-input {
-            padding: 7px 12px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 13px;
-            background: #f8fafc; width: 210px; transition: all 0.15s ease;
+        .history-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+        .filter-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+        .search-input, .select-filter {
+            padding: 7px 11px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 12px;
+            background: #f8fafc; color: #0f172a;
         }
-        .search-input:focus { outline: none; background: #fff; border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12); }
+        .search-input { width: 190px; }
         .filters { display: flex; background: #f1f5f9; padding: 3px; border-radius: 9px; gap: 2px; }
         .filter-btn { padding: 5px 12px; border-radius: 7px; text-decoration: none; font-size: 12px; font-weight: 600; color: #64748b; }
         .filter-btn.active { background: #ffffff; color: #0f172a; box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
@@ -170,11 +194,16 @@
         .form-group { margin-bottom: 14px; }
         .form-group label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 6px; }
         .form-group input, .form-group select { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 14px; background: #f8fafc; }
-        .form-group input:focus, .form-group select:focus { outline: none; background: #fff; border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14); }
         .btn-submit { width: 100%; padding: 11px; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; color: #fff; cursor: pointer; margin-top: 6px; }
         .submit-green { background: #059669; }
         .submit-dark { background: #0f172a; }
 
+        @media print {
+            .sidebar, .actions, .filter-bar, .btn-del, th:last-child, td:last-child, .mobile-bar { display: none !important; }
+            body { background: #ffffff; }
+            .main { padding: 0; max-width: 100%; }
+            .card { box-shadow: none; border: 1px solid #cbd5e1; break-inside: avoid; }
+        }
         @media (max-width: 960px) {
             .analytics-grid, .donut-split { grid-template-columns: 1fr; }
         }
@@ -198,6 +227,7 @@
         </div>
         <nav class="nav-links">
             <a href="#overview" class="nav-item active">Overview</a>
+            <a href="#insights" class="nav-item">Smart Insights</a>
             <a href="#analytics" class="nav-item">Analytics</a>
             <a href="#transactions" class="nav-item">Transactions</a>
         </nav>
@@ -223,7 +253,7 @@
     <div id="overview" class="page-head">
         <div>
             <h1>Financial Overview</h1>
-            <p>Welcome back, <%= esc(userName) %>. Here is your live spending summary.</p>
+            <p>Welcome back, <%= esc(userName) %>. Real-time summary of your ledger.</p>
         </div>
         <div class="actions">
             <button type="button" class="btn-action btn-income" onclick="openModal('incomeModal')">+ Add Income</button>
@@ -263,6 +293,27 @@
             </div>
             <div class="kpi-value num">&#8377;<%= balance.toPlainString() %></div>
             <div class="kpi-sub"><span class="rate-pill"><%= esc(savingsPct) %>% saved</span><span>of total income</span></div>
+        </div>
+    </section>
+
+    <section id="insights" class="card">
+        <div class="card-title">Smart Spending Insights</div>
+        <div class="insights-grid">
+            <div class="insight-box">
+                <div class="insight-k">Top Spending Category</div>
+                <div class="insight-v"><%= esc(topCategory) %></div>
+                <div class="insight-s"><%= topCategoryPct %>% of your total expenses</div>
+            </div>
+            <div class="insight-box">
+                <div class="insight-k">This Month's Spend</div>
+                <div class="insight-v num">&#8377;<%= thisMonthExpense.toPlainString() %></div>
+                <div class="insight-s"><%= esc(monthTrend) %></div>
+            </div>
+            <div class="insight-box">
+                <div class="insight-k">Daily Average (This Month)</div>
+                <div class="insight-v num">&#8377;<%= dailyAvg.toPlainString() %></div>
+                <div class="insight-s">Average spend per day so far</div>
+            </div>
         </div>
     </section>
 
@@ -307,18 +358,38 @@
     <section id="transactions" class="card">
         <div class="history-head">
             <div class="card-title" style="margin-bottom:0;">Transaction History</div>
-            <div class="history-controls">
-                <input type="text" id="txSearch" class="search-input" placeholder="Search transactions..." oninput="filterRows()">
-                <div class="filters">
-                    <a href="dashboard?type=all" class="filter-btn <%= "all".equals(filterType) ? "active" : "" %>">All</a>
-                    <a href="dashboard?type=income" class="filter-btn <%= "income".equals(filterType) ? "active" : "" %>">Income</a>
-                    <a href="dashboard?type=expense" class="filter-btn <%= "expense".equals(filterType) ? "active" : "" %>">Expenses</a>
-                </div>
+            <div class="actions">
+                <a href="export-csv?type=<%= esc(filterType) %>&month=<%= esc(filterMonth) %>&category=<%= esc(filterCategory) %>" class="btn-action btn-outline">Export CSV</a>
+                <button type="button" class="btn-action btn-outline" onclick="window.print()">Print / PDF</button>
+            </div>
+        </div>
+
+        <div class="filter-bar">
+            <input type="text" id="txSearch" class="search-input" placeholder="Search transactions..." oninput="filterRows()">
+            <form id="filterForm" action="dashboard" method="get" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <input type="hidden" name="type" value="<%= esc(filterType) %>">
+                <select name="month" class="select-filter" onchange="this.form.submit()">
+                    <option value="all" <%= "all".equals(filterMonth) ? "selected" : "" %>>All Months</option>
+                    <% for (String m : availableMonths) { %>
+                    <option value="<%= esc(m) %>" <%= m.equals(filterMonth) ? "selected" : "" %>><%= esc(m) %></option>
+                    <% } %>
+                </select>
+                <select name="category" class="select-filter" onchange="this.form.submit()">
+                    <option value="all" <%= "all".equals(filterCategory) ? "selected" : "" %>>All Categories</option>
+                    <% for (String[] cat : categories) { %>
+                    <option value="<%= esc(cat[1]) %>" <%= cat[1].equals(filterCategory) ? "selected" : "" %>><%= esc(cat[1]) %></option>
+                    <% } %>
+                </select>
+            </form>
+            <div class="filters">
+                <a href="dashboard?type=all&month=<%= esc(filterMonth) %>&category=<%= esc(filterCategory) %>" class="filter-btn <%= "all".equals(filterType) ? "active" : "" %>">All</a>
+                <a href="dashboard?type=income&month=<%= esc(filterMonth) %>&category=<%= esc(filterCategory) %>" class="filter-btn <%= "income".equals(filterType) ? "active" : "" %>">Income</a>
+                <a href="dashboard?type=expense&month=<%= esc(filterMonth) %>&category=<%= esc(filterCategory) %>" class="filter-btn <%= "expense".equals(filterType) ? "active" : "" %>">Expenses</a>
             </div>
         </div>
 
         <% if (transactions.isEmpty()) { %>
-        <div class="empty">No transactions yet. Click <strong>+ Add Income</strong> or <strong>+ Add Expense</strong> above!</div>
+        <div class="empty">No matching transactions found.</div>
         <% } else { %>
         <div style="overflow-x:auto;">
             <table>
