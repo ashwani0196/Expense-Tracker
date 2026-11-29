@@ -1,7 +1,217 @@
-<!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Login | Expense Tracker</title><link rel="stylesheet" href="style.css"></head>
-<body><main class="card"><h1>Welcome back</h1><p>Login to your Expense Tracker account.</p>
-<p id="message" class="message" aria-live="polite"></p>
-<form action="login" method="post"><label>Email</label><input type="email" name="email" required autocomplete="email"><label>Password</label><input type="password" name="password" required autocomplete="current-password"><button type="submit">Login</button></form>
-<p>New here? <a href="register.html">Create an account</a></p></main>
-<script>const p=new URLSearchParams(location.search);const m=document.getElementById('message');if(p.has('error'))m.textContent='Email or password is incorrect.';if(p.has('registered'))m.textContent='Registration successful. Please log in.';</script></body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login — Expense Tracker</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: radial-gradient(circle at 15% 20%, #1e3a8a 0%, #0f172a 48%, #020617 100%);
+            color: #0f172a;
+        }
+        .shell {
+            width: 100%;
+            max-width: 880px;
+            display: grid;
+            grid-template-columns: 1.05fr 1fr;
+            background: #ffffff;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.45);
+        }
+        .brand-panel {
+            background: linear-gradient(155deg, #2563eb 0%, #1d4ed8 50%, #0f172a 100%);
+            color: #ffffff;
+            padding: 44px 36px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .badge {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.16);
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.4px;
+            width: fit-content;
+        }
+        .brand-panel h1 { font-size: 30px; line-height: 1.2; margin: 18px 0 12px; }
+        .brand-panel p { font-size: 14px; color: #dbeafe; line-height: 1.6; }
+        .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+        .pill {
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 7px 12px;
+            border-radius: 10px;
+            font-size: 12px;
+            color: #eff6ff;
+        }
+        .form-panel { padding: 44px 36px; display: flex; flex-direction: column; justify-content: center; }
+        .form-panel h2 { font-size: 24px; color: #0f172a; margin-bottom: 6px; }
+        .subtitle { font-size: 14px; color: #64748b; margin-bottom: 24px; }
+        .alert { padding: 10px 12px; border-radius: 10px; font-size: 13px; margin-bottom: 16px; display: none; }
+        .alert-error { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+        .alert-success { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+        .field { margin-bottom: 16px; }
+        .field label { display: block; font-size: 13px; font-weight: 600; color: #334155; margin-bottom: 6px; }
+        .input-wrap { position: relative; }
+        .field input {
+            width: 100%;
+            padding: 11px 14px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 10px;
+            font-size: 14px;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .field input:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15); }
+        .toggle-pw {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            font-size: 12px;
+            font-weight: 600;
+            color: #2563eb;
+            cursor: pointer;
+        }
+        .row-links { display: flex; justify-content: flex-end; margin: -6px 0 18px; }
+        .row-links a { font-size: 13px; color: #2563eb; text-decoration: none; font-weight: 600; }
+        .row-links a:hover { text-decoration: underline; }
+        .btn-login {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            color: #ffffff;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+        .btn-login:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(37, 99, 235, 0.3); }
+        .footer-link { text-align: center; margin-top: 20px; font-size: 13px; color: #64748b; }
+        .footer-link a { color: #2563eb; font-weight: 600; text-decoration: none; }
+        .loader-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.88);
+            backdrop-filter: blur(6px);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+            z-index: 999;
+            text-align: center;
+            padding: 24px;
+        }
+        .spinner {
+            width: 52px;
+            height: 52px;
+            border: 4px solid rgba(255, 255, 255, 0.2);
+            border-top-color: #38bdf8;
+            border-radius: 50%;
+            animation: spin 0.85s linear infinite;
+            margin-bottom: 20px;
+        }
+        .loader-title { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+        .loader-msg { font-size: 14px; color: #93c5fd; max-width: 340px; min-height: 40px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @media (max-width: 720px) {
+            .shell { grid-template-columns: 1fr; }
+            .brand-panel { padding: 28px 24px; }
+        }
+    </style>
+</head>
+<body>
+<div class="shell">
+    <div class="brand-panel">
+        <div>
+            <span class="badge">SMART FINANCE</span>
+            <h1>Track every rupee, stress less.</h1>
+            <p>Log your income, watch where your money goes with live charts, and keep your monthly budget under control.</p>
+        </div>
+        <div class="pills">
+            <span class="pill">Live Charts</span>
+            <span class="pill">Income &amp; Expenses</span>
+            <span class="pill">Cloud Synced</span>
+        </div>
+    </div>
+
+    <div class="form-panel">
+        <h2>Welcome back</h2>
+        <p class="subtitle">Sign in to your Expense Tracker dashboard.</p>
+
+        <div id="errBox" class="alert alert-error">Invalid email or password. Please try again.</div>
+        <div id="okBox" class="alert alert-success">Password updated! You can now log in.</div>
+
+        <form id="loginForm" action="login" method="post">
+            <div class="field">
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email" placeholder="you@example.com" required>
+            </div>
+            <div class="field">
+                <label for="password">Password</label>
+                <div class="input-wrap">
+                    <input type="password" id="password" name="password" placeholder="Enter your password" required>
+                    <button type="button" class="toggle-pw" onclick="togglePw()">Show</button>
+                </div>
+            </div>
+            <div class="row-links">
+                <a href="forgot-password.html">Forgot password?</a>
+            </div>
+            <button type="submit" class="btn-login">Sign In</button>
+        </form>
+
+        <div class="footer-link">New here? <a href="register.html">Create an account</a></div>
+    </div>
+</div>
+
+<div id="loader" class="loader-overlay">
+    <div class="spinner"></div>
+    <div class="loader-title">Opening your vault...</div>
+    <div id="loaderMsg" class="loader-msg">Counting every rupee you swore you didn't spend...</div>
+</div>
+
+<script>
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('error') === 'invalid') document.getElementById('errBox').style.display = 'block';
+    if (params.get('reset') === 'success') document.getElementById('okBox').style.display = 'block';
+
+    function togglePw() {
+        const pw = document.getElementById('password');
+        const btn = document.querySelector('.toggle-pw');
+        if (pw.type === 'password') { pw.type = 'text'; btn.textContent = 'Hide'; }
+        else { pw.type = 'password'; btn.textContent = 'Show'; }
+    }
+
+    const funnyMessages = [
+        "Counting every rupee you swore you didn't spend...",
+        "Asking your wallet where the money went...",
+        "Hiding your food delivery receipts from your future self...",
+        "Checking if you can afford that coffee today...",
+        "Polishing your expense charts... almost there!"
+    ];
+
+    document.getElementById('loginForm').addEventListener('submit', function () {
+        document.getElementById('loader').style.display = 'flex';
+        let idx = 0;
+        setInterval(function () {
+            idx = (idx + 1) % funnyMessages.length;
+            document.getElementById('loaderMsg').textContent = funnyMessages[idx];
+        }, 1800);
+    });
+</script>
+</body>
+</html>
