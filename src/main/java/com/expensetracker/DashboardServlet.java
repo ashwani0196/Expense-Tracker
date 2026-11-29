@@ -74,6 +74,7 @@ public class DashboardServlet extends HttpServlet {
 
         BigDecimal totalIncome = BigDecimal.ZERO;
         BigDecimal totalExpense = BigDecimal.ZERO;
+        BigDecimal breakdownExpense = BigDecimal.ZERO;
         BigDecimal thisMonthExpense = BigDecimal.ZERO;
         BigDecimal lastMonthExpense = BigDecimal.ZERO;
         BigDecimal selectedDateTotal = BigDecimal.ZERO;
@@ -81,6 +82,7 @@ public class DashboardServlet extends HttpServlet {
         List<String[]> categories = new ArrayList<>();
         Map<String, BigDecimal> categoryTotals = new LinkedHashMap<>();
         Map<Integer, BigDecimal> dailyTotals = new HashMap<>();
+        Map<Integer, BigDecimal> dailyIncomeTotals = new HashMap<>();
         Map<Integer, Integer> dailyCounts = new HashMap<>();
         List transactions = new ArrayList();
         List budgets = new ArrayList();
@@ -95,14 +97,22 @@ public class DashboardServlet extends HttpServlet {
                 }
             }
 
-            try (PreparedStatement ps = conn.prepareStatement(
-                    "SELECT c.category_name, COALESCE(SUM(e.amount), 0) AS total "
-                    + "FROM expenses e JOIN categories c ON e.category_id = c.id "
-                    + "WHERE e.user_id = ? GROUP BY c.category_name ORDER BY total DESC")) {
+            String catSql = "all".equals(filterMonth)
+                    ? "SELECT c.category_name, COALESCE(SUM(e.amount), 0) AS total "
+                      + "FROM expenses e JOIN categories c ON e.category_id = c.id "
+                      + "WHERE e.user_id = ? GROUP BY c.category_name ORDER BY total DESC"
+                    : "SELECT c.category_name, COALESCE(SUM(e.amount), 0) AS total "
+                      + "FROM expenses e JOIN categories c ON e.category_id = c.id "
+                      + "WHERE e.user_id = ? AND DATE_FORMAT(e.expense_date, '%Y-%m') = ? "
+                      + "GROUP BY c.category_name ORDER BY total DESC";
+            try (PreparedStatement ps = conn.prepareStatement(catSql)) {
                 ps.setInt(1, userId);
+                if (!"all".equals(filterMonth)) ps.setString(2, filterMonth);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
-                        categoryTotals.put(rs.getString("category_name"), rs.getBigDecimal("total"));
+                        BigDecimal val = rs.getBigDecimal("total");
+                        categoryTotals.put(rs.getString("category_name"), val);
+                        breakdownExpense = breakdownExpense.add(val);
                     }
                 }
             }
@@ -162,6 +172,11 @@ public class DashboardServlet extends HttpServlet {
                         if ("income".equals(rowType)) {
                             totalIncome = totalIncome.add(amt);
                             if (mPair != null) mPair[0] = mPair[0].add(amt);
+                            if (ym.equals(calendarMonth)) {
+                                int day = Integer.parseInt(dateStr.substring(8, 10));
+                                dailyIncomeTotals.put(day, dailyIncomeTotals.getOrDefault(day, BigDecimal.ZERO).add(amt));
+                                dailyCounts.put(day, dailyCounts.getOrDefault(day, 0) + 1);
+                            }
                         } else {
                             totalExpense = totalExpense.add(amt);
                             if (mPair != null) mPair[1] = mPair[1].add(amt);
@@ -201,11 +216,11 @@ public class DashboardServlet extends HttpServlet {
 
         String topCategory = "None yet";
         int topCategoryPct = 0;
-        if (!categoryTotals.isEmpty() && totalExpense.compareTo(BigDecimal.ZERO) > 0) {
+        if (!categoryTotals.isEmpty() && breakdownExpense.compareTo(BigDecimal.ZERO) > 0) {
             Map.Entry<String, BigDecimal> first = categoryTotals.entrySet().iterator().next();
             topCategory = first.getKey();
             topCategoryPct = first.getValue().multiply(new BigDecimal("100"))
-                    .divide(totalExpense, 0, RoundingMode.HALF_UP).intValue();
+                    .divide(breakdownExpense, 0, RoundingMode.HALF_UP).intValue();
         }
 
         int dayOfMonth = Math.max(1, LocalDate.now().getDayOfMonth());
@@ -224,10 +239,12 @@ public class DashboardServlet extends HttpServlet {
 
         request.setAttribute("totalIncome", totalIncome);
         request.setAttribute("totalExpense", totalExpense);
+        request.setAttribute("breakdownExpense", breakdownExpense);
         request.setAttribute("balance", totalIncome.subtract(totalExpense));
         request.setAttribute("categories", categories);
         request.setAttribute("categoryTotals", categoryTotals);
         request.setAttribute("dailyTotals", dailyTotals);
+        request.setAttribute("dailyIncomeTotals", dailyIncomeTotals);
         request.setAttribute("dailyCounts", dailyCounts);
         request.setAttribute("maxDailySpend", maxDailySpend);
         request.setAttribute("selectedDateTotal", selectedDateTotal);
