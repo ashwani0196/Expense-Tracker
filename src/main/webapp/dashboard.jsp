@@ -18,10 +18,14 @@
     BigDecimal balance = (BigDecimal) request.getAttribute("balance");
     BigDecimal thisMonthExpense = (BigDecimal) request.getAttribute("thisMonthExpense");
     BigDecimal dailyAvg = (BigDecimal) request.getAttribute("dailyAvg");
+    BigDecimal maxDailySpend = (BigDecimal) request.getAttribute("maxDailySpend");
+    BigDecimal selectedDateTotal = (BigDecimal) request.getAttribute("selectedDateTotal");
     List<String[]> categories = (List<String[]>) request.getAttribute("categories");
     Map<String, BigDecimal> categoryTotals = (Map<String, BigDecimal>) request.getAttribute("categoryTotals");
     Map<Integer, BigDecimal> dailyTotals = (Map<Integer, BigDecimal>) request.getAttribute("dailyTotals");
-    Map<String, BigDecimal[]> monthlySummary = (Map<String, BigDecimal[]>) request.getAttribute("monthlySummary");
+    Map<Integer, Integer> dailyCounts = (Map<Integer, Integer>) request.getAttribute("dailyCounts");
+    Map<String, BigDecimal[]> last6Months = (Map<String, BigDecimal[]>) request.getAttribute("last6Months");
+    Map<String, String> monthLabels = (Map<String, String>) request.getAttribute("monthLabels");
     List transactions = (List) request.getAttribute("transactions");
     List budgets = (List) request.getAttribute("budgets");
     List<String> availableMonths = (List<String>) request.getAttribute("availableMonths");
@@ -30,6 +34,10 @@
     String filterCategory = (String) request.getAttribute("filterCategory");
     String filterDate = (String) request.getAttribute("filterDate");
     String calendarMonth = (String) request.getAttribute("calendarMonth");
+    String prevCalMonth = (String) request.getAttribute("prevCalMonth");
+    String nextCalMonth = (String) request.getAttribute("nextCalMonth");
+    String calendarMonthLabel = (String) request.getAttribute("calendarMonthLabel");
+    String todayDate = (String) request.getAttribute("todayDate");
     String topCategory = (String) request.getAttribute("topCategory");
     Integer topCategoryPctObj = (Integer) request.getAttribute("topCategoryPct");
     String monthTrend = (String) request.getAttribute("monthTrend");
@@ -39,10 +47,14 @@
     if (balance == null) balance = BigDecimal.ZERO;
     if (thisMonthExpense == null) thisMonthExpense = BigDecimal.ZERO;
     if (dailyAvg == null) dailyAvg = BigDecimal.ZERO;
+    if (maxDailySpend == null) maxDailySpend = BigDecimal.ZERO;
+    if (selectedDateTotal == null) selectedDateTotal = BigDecimal.ZERO;
     if (categories == null) categories = new ArrayList<>();
     if (categoryTotals == null) categoryTotals = new LinkedHashMap<>();
     if (dailyTotals == null) dailyTotals = new HashMap<>();
-    if (monthlySummary == null) monthlySummary = new TreeMap<>();
+    if (dailyCounts == null) dailyCounts = new HashMap<>();
+    if (last6Months == null) last6Months = new LinkedHashMap<>();
+    if (monthLabels == null) monthLabels = new LinkedHashMap<>();
     if (transactions == null) transactions = new ArrayList();
     if (budgets == null) budgets = new ArrayList();
     if (availableMonths == null) availableMonths = new ArrayList<>();
@@ -51,6 +63,10 @@
     if (filterCategory == null) filterCategory = "all";
     if (filterDate == null) filterDate = "";
     if (calendarMonth == null || calendarMonth.isEmpty()) calendarMonth = YearMonth.now().toString();
+    if (prevCalMonth == null) prevCalMonth = YearMonth.parse(calendarMonth).minusMonths(1).toString();
+    if (nextCalMonth == null) nextCalMonth = YearMonth.parse(calendarMonth).plusMonths(1).toString();
+    if (calendarMonthLabel == null) calendarMonthLabel = calendarMonth;
+    if (todayDate == null) todayDate = "";
     if (topCategory == null) topCategory = "None yet";
     int topCategoryPct = topCategoryPctObj != null ? topCategoryPctObj : 0;
     if (monthTrend == null) monthTrend = "No prior month data";
@@ -165,10 +181,11 @@
         .pill-warn { background: #fef3c7; color: #b45309; }
         .pill-over { background: #fee2e2; color: #b91c1c; }
 
-        .analytics-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; }
-        .card-title { font-size: 15px; font-weight: 600; color: #0f172a; margin-bottom: 16px; letter-spacing: -0.01em; }
-        .donut-split { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: center; }
-        .chart-wrap { position: relative; height: 230px; display: flex; align-items: center; justify-content: center; }
+        .analytics-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 18px; }
+        .card-title { font-size: 15px; font-weight: 600; color: #0f172a; margin-bottom: 4px; letter-spacing: -0.01em; }
+        .card-note { font-size: 12px; color: #64748b; margin-bottom: 14px; }
+        .donut-split { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: center; margin-top: 12px; }
+        .chart-wrap { position: relative; height: 245px; display: flex; align-items: center; justify-content: center; }
         .cat-bars { display: grid; gap: 12px; }
         .cat-row-top { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 5px; }
         .cat-name { display: flex; align-items: center; gap: 7px; font-weight: 500; color: #334155; }
@@ -177,6 +194,11 @@
         .bar-track { height: 7px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
         .bar-fill { height: 100%; border-radius: 999px; }
 
+        .cal-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+        .cal-nav { display: flex; align-items: center; gap: 8px; }
+        .cal-btn { padding: 5px 10px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; color: #334155; text-decoration: none; font-size: 12px; font-weight: 600; }
+        .cal-btn:hover { background: #f8fafc; border-color: #cbd5e1; }
+        .cal-summary { background: #eef2ff; color: #3730a3; padding: 8px 12px; border-radius: 10px; font-size: 12px; font-weight: 600; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
         .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
         .cal-dow { text-align: center; font-size: 11px; font-weight: 600; color: #64748b; padding-bottom: 4px; }
         .cal-day {
@@ -184,12 +206,17 @@
             padding: 6px 7px; border-radius: 10px; border: 1px solid #e2e8f0; background: #f8fafc;
             text-decoration: none; color: #0f172a; transition: all 0.15s ease;
         }
-        .cal-day:hover { border-color: #6366f1; background: #eef2ff; }
-        .cal-day.active { border-color: #4f46e5; background: #4f46e5; color: #ffffff; }
-        .cal-day.has-spend { background: #fff1f2; border-color: #fecdd3; }
-        .cal-day.active.has-spend { background: #4f46e5; border-color: #4f46e5; }
+        .cal-day:hover { border-color: #6366f1; }
+        .cal-day.tier-1 { background: #fff1f2; border-color: #fecdd3; }
+        .cal-day.tier-2 { background: #ffe4e6; border-color: #fda4af; }
+        .cal-day.tier-3 { background: #fecdd3; border-color: #fb7185; }
+        .cal-day.is-today { box-shadow: inset 0 0 0 1.5px #4f46e5; }
+        .cal-day.active { background: #4f46e5 !important; border-color: #4f46e5 !important; color: #ffffff; }
+        .cal-top { display: flex; justify-content: space-between; align-items: center; }
         .cal-num { font-size: 11px; font-weight: 600; }
-        .cal-amt { font-size: 10px; font-weight: 600; color: #dc2626; }
+        .today-tag { font-size: 9px; font-weight: 700; color: #4f46e5; background: #e0e7ff; padding: 1px 4px; border-radius: 4px; }
+        .cal-day.active .today-tag { background: rgba(255,255,255,0.22); color: #fff; }
+        .cal-amt { font-size: 10px; font-weight: 600; color: #be123c; }
         .cal-day.active .cal-amt { color: #e0e7ff; }
 
         .history-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
@@ -301,7 +328,7 @@
     <section class="kpi-grid">
         <div class="card">
             <div class="kpi-top">
-                <span class="kpi-label">Total Income</span>
+                <span class="kpi-label">Total Income (All-Time)</span>
                 <div class="kpi-icon icon-green">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                 </div>
@@ -312,7 +339,7 @@
 
         <div class="card">
             <div class="kpi-top">
-                <span class="kpi-label">Total Expenses</span>
+                <span class="kpi-label">Total Expenses (All-Time)</span>
                 <div class="kpi-icon icon-red">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
                 </div>
@@ -323,23 +350,23 @@
 
         <div class="card">
             <div class="kpi-top">
-                <span class="kpi-label">Net Balance</span>
+                <span class="kpi-label">Net Balance (All-Time)</span>
                 <div class="kpi-icon icon-indigo">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
                 </div>
             </div>
             <div class="kpi-value num">&#8377;<%= balance.toPlainString() %></div>
-            <div class="kpi-sub"><span class="rate-pill"><%= esc(savingsPct) %>% saved</span><span>of total income</span></div>
+            <div class="kpi-sub"><span class="rate-pill"><%= esc(savingsPct) %>% saved</span><span>cumulative ledger net</span></div>
         </div>
     </section>
 
     <section id="insights" class="card">
-        <div class="card-title">Smart Spending Insights</div>
+        <div class="card-title" style="margin-bottom:14px;">Smart Spending Insights</div>
         <div class="insights-grid">
             <div class="insight-box">
-                <div class="insight-k">Top Spending Category</div>
+                <div class="insight-k">Top Category (All-Time)</div>
                 <div class="insight-v"><%= esc(topCategory) %></div>
-                <div class="insight-s"><%= topCategoryPct %>% of your total expenses</div>
+                <div class="insight-s"><%= topCategoryPct %>% of total expenses</div>
             </div>
             <div class="insight-box">
                 <div class="insight-k">This Month's Spend</div>
@@ -389,7 +416,8 @@
 
     <section id="analytics" class="analytics-grid">
         <div class="card">
-            <div class="card-title">Spending Breakdown</div>
+            <div class="card-title">Spending Breakdown (All-Time)</div>
+            <div class="card-note">Category share of total expenses</div>
             <% if (categoryTotals.isEmpty()) { %>
             <div class="empty">Add an expense to unlock your category chart &amp; progress bars.</div>
             <% } else { %>
@@ -420,29 +448,56 @@
         </div>
 
         <div class="card">
-            <div class="card-title">Monthly Income, Expenses &amp; Savings</div>
+            <div class="card-title">Monthly Financial Performance</div>
+            <div class="card-note">Last 6 months &bull; Net Savings = Income &minus; Expenses (monthly cashflow, not bank balance)</div>
             <div class="chart-wrap"><canvas id="monthlyChart"></canvas></div>
         </div>
     </section>
 
     <section id="calendar" class="card">
-        <div class="history-head">
-            <div class="card-title" style="margin-bottom:0;">Spending Calendar (<%= esc(calendarMonth) %>)</div>
-            <span style="font-size:12px;color:#64748b;">Click any date to filter transactions below</span>
+        <div class="cal-head">
+            <div>
+                <div class="card-title">Daily Spending Calendar &mdash; <%= esc(calendarMonthLabel) %></div>
+                <div class="card-note" style="margin-bottom:0;">Hover for daily totals &amp; counts &bull; Click any date to filter transactions below</div>
+            </div>
+            <div class="cal-nav">
+                <a href="dashboard?type=<%= esc(filterType) %>&month=<%= esc(filterMonth) %>&category=<%= esc(filterCategory) %>&calMonth=<%= esc(prevCalMonth) %>#calendar" class="cal-btn">&larr; Prev</a>
+                <a href="dashboard?type=<%= esc(filterType) %>&month=<%= esc(filterMonth) %>&category=<%= esc(filterCategory) %>&calMonth=<%= esc(nextCalMonth) %>#calendar" class="cal-btn">Next &rarr;</a>
+            </div>
         </div>
+
+        <% if (!filterDate.isEmpty()) { %>
+        <div class="cal-summary">
+            <span>Selected Date: <%= esc(filterDate) %> &bull; Total Expense: &#8377;<%= selectedDateTotal.toPlainString() %></span>
+            <a href="dashboard?type=<%= esc(filterType) %>&month=<%= esc(filterMonth) %>&category=<%= esc(filterCategory) %>&calMonth=<%= esc(calendarMonth) %>#calendar" style="color:#4f46e5;text-decoration:none;">Clear &#10005;</a>
+        </div>
+        <% } %>
+
         <div class="cal-grid">
             <div class="cal-dow">Sun</div><div class="cal-dow">Mon</div><div class="cal-dow">Tue</div>
             <div class="cal-dow">Wed</div><div class="cal-dow">Thu</div><div class="cal-dow">Fri</div><div class="cal-dow">Sat</div>
             <% for (int e = 0; e < firstDayOffset; e++) { %><div></div><% } %>
             <% for (int d = 1; d <= daysInMonth; d++) {
                 String dStr = String.format("%s-%02d", calendarMonth, d);
-                BigDecimal dAmt = dailyTotals.get(d);
-                boolean hasSpend = dAmt != null && dAmt.compareTo(BigDecimal.ZERO) > 0;
+                BigDecimal dAmt = dailyTotals.getOrDefault(d, BigDecimal.ZERO);
+                int dCount = dailyCounts.getOrDefault(d, 0);
+                boolean hasSpend = dAmt.compareTo(BigDecimal.ZERO) > 0;
                 boolean isSel = dStr.equals(filterDate);
+                boolean isToday = dStr.equals(todayDate);
+                String tierCls = "";
+                if (hasSpend && maxDailySpend.compareTo(BigDecimal.ZERO) > 0) {
+                    int ratio = dAmt.multiply(new BigDecimal("100")).divide(maxDailySpend, 0, RoundingMode.HALF_UP).intValue();
+                    tierCls = ratio >= 70 ? "tier-3" : (ratio >= 35 ? "tier-2" : "tier-1");
+                }
+                String tip = dStr + ": ₹" + dAmt.toPlainString() + " (" + dCount + (dCount == 1 ? " expense)" : " expenses)");
             %>
-            <a href="dashboard?type=<%= esc(filterType) %>&month=<%= esc(filterMonth) %>&category=<%= esc(filterCategory) %>&date=<%= isSel ? "" : dStr %>#transactions"
-               class="cal-day <%= hasSpend ? "has-spend" : "" %> <%= isSel ? "active" : "" %>">
-                <span class="cal-num"><%= d %></span>
+            <a href="dashboard?type=<%= esc(filterType) %>&month=<%= esc(filterMonth) %>&category=<%= esc(filterCategory) %>&calMonth=<%= esc(calendarMonth) %>&date=<%= isSel ? "" : dStr %>#transactions"
+               title="<%= esc(tip) %>"
+               class="cal-day <%= tierCls %> <%= isToday ? "is-today" : "" %> <%= isSel ? "active" : "" %>">
+                <div class="cal-top">
+                    <span class="cal-num"><%= d %></span>
+                    <% if (isToday) { %><span class="today-tag">Today</span><% } %>
+                </div>
                 <% if (hasSpend) { %><span class="cal-amt num">&#8377;<%= dAmt.setScale(0, RoundingMode.HALF_UP).toPlainString() %></span><% } %>
             </a>
             <% } %>
@@ -481,7 +536,7 @@
                 <a href="dashboard?type=expense&month=<%= esc(filterMonth) %>&category=<%= esc(filterCategory) %>" class="filter-btn <%= "expense".equals(filterType) ? "active" : "" %>">Expenses</a>
             </div>
             <% if (!filterDate.isEmpty()) { %>
-            <a href="dashboard?type=<%= esc(filterType) %>&month=<%= esc(filterMonth) %>&category=<%= esc(filterCategory) %>#transactions" class="date-chip">Date: <%= esc(filterDate) %> &#10005;</a>
+            <a href="dashboard?type=<%= esc(filterType) %>&month=<%= esc(filterMonth) %>&category=<%= esc(filterCategory) %>&calMonth=<%= esc(calendarMonth) %>#transactions" class="date-chip">Date: <%= esc(filterDate) %> (&#8377;<%= selectedDateTotal.toPlainString() %>) &#10005;</a>
             <% } %>
         </div>
 
@@ -674,31 +729,49 @@
     new Chart(document.getElementById('monthlyChart'), {
         type: 'bar',
         data: {
-            labels: [<% int m1 = 0; for (String m : monthlySummary.keySet()) { %><%= m1++ > 0 ? "," : "" %>"<%= esc(m) %>"<% } %>],
+            labels: [<% int m1 = 0; for (String k : last6Months.keySet()) { %><%= m1++ > 0 ? "," : "" %>"<%= esc(monthLabels.get(k)) %>"<% } %>],
             datasets: [
                 {
                     label: 'Income',
-                    data: [<% int m2 = 0; for (BigDecimal[] p : monthlySummary.values()) { %><%= m2++ > 0 ? "," : "" %><%= p[0].toPlainString() %><% } %>],
-                    backgroundColor: '#10b981', borderRadius: 6
+                    data: [<% int m2 = 0; for (BigDecimal[] p : last6Months.values()) { %><%= m2++ > 0 ? "," : "" %><%= p[0].toPlainString() %><% } %>],
+                    backgroundColor: '#10b981', borderRadius: 5
                 },
                 {
                     label: 'Expenses',
-                    data: [<% int m3 = 0; for (BigDecimal[] p : monthlySummary.values()) { %><%= m3++ > 0 ? "," : "" %><%= p[1].toPlainString() %><% } %>],
-                    backgroundColor: '#ef4444', borderRadius: 6
+                    data: [<% int m3 = 0; for (BigDecimal[] p : last6Months.values()) { %><%= m3++ > 0 ? "," : "" %><%= p[1].toPlainString() %><% } %>],
+                    backgroundColor: '#ef4444', borderRadius: 5
                 },
                 {
-                    label: 'Savings',
-                    data: [<% int m4 = 0; for (BigDecimal[] p : monthlySummary.values()) { %><%= m4++ > 0 ? "," : "" %><%= p[0].subtract(p[1]).toPlainString() %><% } %>],
-                    backgroundColor: '#6366f1', borderRadius: 6
+                    label: 'Net Savings',
+                    data: [<% int m4 = 0; for (BigDecimal[] p : last6Months.values()) { %><%= m4++ > 0 ? "," : "" %><%= p[0].subtract(p[1]).toPlainString() %><% } %>],
+                    backgroundColor: '#3b82f6', borderRadius: 5
                 }
             ]
         },
         options: {
             responsive: true, maintainAspectRatio: false,
-            plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, padding: 14, font: { family: 'Inter', size: 12 } } } },
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                legend: { position: 'bottom', labels: { usePointStyle: true, padding: 14, font: { family: 'Inter', size: 12 } } },
+                tooltip: {
+                    callbacks: {
+                        label: function (ctx) {
+                            return ' ' + ctx.dataset.label + ': ₹' + Number(ctx.parsed.y).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                        }
+                    }
+                }
+            },
             scales: {
-                y: { grid: { color: '#f1f5f9' }, border: { display: false } },
-                x: { grid: { display: false }, border: { display: false } }
+                y: {
+                    title: { display: true, text: 'Amount (₹)', font: { family: 'Inter', size: 11, weight: '600' }, color: '#64748b' },
+                    grid: { color: function (ctx) { return ctx.tick.value === 0 ? '#94a3b8' : '#f1f5f9'; } },
+                    border: { display: false }
+                },
+                x: {
+                    title: { display: true, text: 'Month (Last 6 Months)', font: { family: 'Inter', size: 11, weight: '600' }, color: '#64748b' },
+                    grid: { display: false },
+                    border: { display: false }
+                }
             }
         }
     });
