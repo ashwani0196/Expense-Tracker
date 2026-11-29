@@ -1,16 +1,21 @@
-
 package com.expensetracker;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.HttpServlet;
@@ -31,15 +36,23 @@ public class DashboardServlet extends HttpServlet {
 
         int userId = (Integer) session.getAttribute("userId");
         String filterType = request.getParameter("type");
-        if (filterType == null || filterType.isEmpty()) {
-            filterType = "all";
-        }
+        if (filterType == null || filterType.isEmpty()) filterType = "all";
+        String filterMonth = request.getParameter("month");
+        if (filterMonth == null || filterMonth.isEmpty()) filterMonth = "all";
+        String filterCategory = request.getParameter("category");
+        if (filterCategory == null || filterCategory.isEmpty()) filterCategory = "all";
 
         BigDecimal totalIncome = BigDecimal.ZERO;
         BigDecimal totalExpense = BigDecimal.ZERO;
+        BigDecimal thisMonthExpense = BigDecimal.ZERO;
+        BigDecimal lastMonthExpense = BigDecimal.ZERO;
         List<String[]> categories = new ArrayList<>();
         Map<String, BigDecimal> categoryTotals = new LinkedHashMap<>();
-        List transactions = new ArrayList<>();
+        List transactions = new ArrayList();
+        Set<String> availableMonths = new TreeSet<>(Collections.reverseOrder());
+
+        String thisMonth = YearMonth.now().toString();
+        String lastMonth = YearMonth.now().minusMonths(1).toString();
 
         try (Connection conn = DBConnection.getConnection()) {
             try (PreparedStatement ps = conn.prepareStatement(
@@ -92,16 +105,28 @@ public class DashboardServlet extends HttpServlet {
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         String rowType = rs.getString("type");
-                        if (!"all".equals(filterType) && !filterType.equals(rowType)) {
-                            continue;
+                        String label = rs.getString("label");
+                        BigDecimal amt = rs.getBigDecimal("amount");
+                        String dateStr = rs.getDate("tx_date").toString();
+                        String ym = dateStr.substring(0, 7);
+                        availableMonths.add(ym);
+
+                        if ("expense".equals(rowType)) {
+                            if (ym.equals(thisMonth)) thisMonthExpense = thisMonthExpense.add(amt);
+                            else if (ym.equals(lastMonth)) lastMonthExpense = lastMonthExpense.add(amt);
                         }
+
+                        if (!"all".equals(filterType) && !filterType.equals(rowType)) continue;
+                        if (!"all".equals(filterMonth) && !filterMonth.equals(ym)) continue;
+                        if (!"all".equals(filterCategory) && !filterCategory.equals(label)) continue;
+
                         Map<String, String> row = new HashMap<>();
                         row.put("type", rowType);
                         row.put("id", String.valueOf(rs.getInt("id")));
-                        row.put("label", rs.getString("label"));
+                        row.put("label", label);
                         row.put("description", rs.getString("description"));
-                        row.put("amount", rs.getBigDecimal("amount").toPlainString());
-                        row.put("date", rs.getDate("tx_date").toString());
+                        row.put("amount", amt.toPlainString());
+                        row.put("date", dateStr);
                         transactions.add(row);
                     }
                 }
@@ -110,13 +135,44 @@ public class DashboardServlet extends HttpServlet {
             throw new ServletException("Failed to load dashboard.", e);
         }
 
+        String topCategory = "None yet";
+        int topCategoryPct = 0;
+        if (!categoryTotals.isEmpty() && totalExpense.compareTo(BigDecimal.ZERO) > 0) {
+            Map.Entry<String, BigDecimal> first = categoryTotals.entrySet().iterator().next();
+            topCategory = first.getKey();
+            topCategoryPct = first.getValue().multiply(new BigDecimal("100"))
+                    .divide(totalExpense, 0, RoundingMode.HALF_UP).intValue();
+        }
+
+        int dayOfMonth = Math.max(1, LocalDate.now().getDayOfMonth());
+        BigDecimal dailyAvg = thisMonthExpense.divide(new BigDecimal(dayOfMonth), 2, RoundingMode.HALF_UP);
+
+        String monthTrend = "No prior month data";
+        if (lastMonthExpense.compareTo(BigDecimal.ZERO) > 0) {
+            BigDecimal diffPct = thisMonthExpense.subtract(lastMonthExpense)
+                    .multiply(new BigDecimal("100"))
+                    .divide(lastMonthExpense, 0, RoundingMode.HALF_UP);
+            int val = diffPct.intValue();
+            monthTrend = (val >= 0 ? "+" : "") + val + "% vs last month";
+        } else if (thisMonthExpense.compareTo(BigDecimal.ZERO) > 0) {
+            monthTrend = "First active month";
+        }
+
         request.setAttribute("totalIncome", totalIncome);
         request.setAttribute("totalExpense", totalExpense);
         request.setAttribute("balance", totalIncome.subtract(totalExpense));
         request.setAttribute("categories", categories);
         request.setAttribute("categoryTotals", categoryTotals);
         request.setAttribute("transactions", transactions);
+        request.setAttribute("availableMonths", new ArrayList<>(availableMonths));
         request.setAttribute("filterType", filterType);
+        request.setAttribute("filterMonth", filterMonth);
+        request.setAttribute("filterCategory", filterCategory);
+        request.setAttribute("topCategory", topCategory);
+        request.setAttribute("topCategoryPct", topCategoryPct);
+        request.setAttribute("thisMonthExpense", thisMonthExpense);
+        request.setAttribute("dailyAvg", dailyAvg);
+        request.setAttribute("monthTrend", monthTrend);
 
         request.getRequestDispatcher("dashboard.jsp").forward(request, response);
     }
